@@ -34,6 +34,10 @@ static int search_state_selftest(void) {
         "rnbqkbnr/ppp1pppp/8/8/4p3/3B4/PPPP1PPP/RNBQK1NR w KQkq - 0 3",
         "rnbqk1nr/pppp1ppp/3b4/4P3/8/8/PPP1PPPP/RNBQKBNR b KQkq - 0 3"
     };
+    static const char *promotion_fens[] = {
+        "4k3/3P4/8/8/8/8/8/4K3 w - - 0 1",
+        "4k3/8/8/8/8/8/3p4/4K3 b - - 0 1"
+    };
     static Pos p, original, passed;
     MGen mg;
     Undo u;
@@ -108,6 +112,22 @@ static int search_state_selftest(void) {
                 }
             }
         }
+    }
+    /* A former rook killer can match a pawn push only with a promotion. */
+    for (c = 0; c < 2; c++) {
+        i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;
+        parse_fen(&p, promotion_fens[c]);
+        candidate = MK(to, from, 0, 0);
+        st_check(!quiet_killer_ok(&p, candidate), "pawn killer requires promotion on the last rank");
+        mgen_init(&p, &mg, 0, candidate, 0, 0, 0, 0);
+        n = 0;
+        while ((m = next_move(&p, &mg)) != 0) {
+            if (mfrom(m) == from && mto(m) == to) {
+                st_check(ispromo(m), "picker emits only promotions for the pawn push");
+                n++;
+            }
+        }
+        st_check(n == 4, "picker keeps all four promotions");
     }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);

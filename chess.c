@@ -766,7 +766,8 @@ static i16 quiet_killer_ok(Pos *p, u16 m) {
     pt = TY(piece);
     if (pt == 1) {
         i16 fwd = (piece == WP) ? 16 : -16;
-        if (to == from + fwd) return 1;
+        if (to == from + fwd)
+            return (to >> 4) != ((piece == WP) ? 7 : 0);
         if (to == from + 2 * fwd)
             return p->board[from + fwd] == EMPTY &&
                    ((piece == WP) ? ((from >> 4) == 1) : ((from >> 4) == 6));
