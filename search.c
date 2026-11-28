@@ -890,12 +890,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][0] = m;
                         }
                         qhist_update(p, m, dd);
-                        /* this quiet refuted the move that led to this node:
-                           try it next time that position arises, and also after
-                           our own previous move, which set up that position */
-                        counter_move[(path_move[ply - 1] >> 6) & 0x3F]
-                                    [CMI(path_pc[ply - 1])] = m;
-                        if (ply >= 2)
+                        /* Null moves have no reply-ordering slot. */
+                        if (path_move[ply - 1])
+                            counter_move[(path_move[ply - 1] >> 6) & 0x3F]
+                                        [CMI(path_pc[ply - 1])] = m;
+                        if (ply >= 2 && path_move[ply - 2])
                             follow_move[(path_move[ply - 2] >> 6) & 0x3F]
                                        [CMI(path_pc[ply - 2])] = m;
                     }
