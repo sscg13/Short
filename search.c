@@ -794,12 +794,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
             if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip
                                                                   (the TT move's only validity test) */
-            /* Check late quiets before doing the full make or SEE. The first
-               searched move already established that the node has a legal move. */
+            /* Check late quiets before doing the full make or SEE. At depth
+               one, a large static deficit lets us start after two legal moves.
+               The board probe still preserves checks and move legality. */
             if (!first && depth <= LMP_DEPTH && node_type != NODE_PV &&
                 !in_check && mfl(m) == 0 &&
                 p->board[mto(m)] == EMPTY &&
-                move_count >= lmp_moves[depth] &&
+                (move_count >= lmp_moves[depth] ||
+                 (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180)) &&
                 best > -MATE + MAXPLY && beta < MATE - MAXPLY) {
                 i16 probe = pruning_probe(p, m, pc, EMPTY);
                 PCOUNT(c_lmp_probe);

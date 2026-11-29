@@ -253,7 +253,8 @@ int see_selftest(void) {
         for (nt = NODE_PV; nt <= NODE_ALL; ++nt) {
             rep_reset(); tt_clear(); nodes_search = 0;
             memset(killers,0,sizeof killers); memset(qhist,0,sizeof qhist);
-            tt_store(&p,MK(0x02,0x01,0,0),0,0,TT_UPPER,0,0,0);
+            /* Keep the static deficit small enough to reach the SEE path. */
+            tt_store(&p,MK(0x02,0x01,0,0),0,0,TT_UPPER,0,1400,1);
             st_pvs_tries = st_pvs_prunes = st_pvs_checks_kept = 0;
             score = alphabeta(&p,1,1500,1501,1,0,(NodeType)nt);
             if ((nt == NODE_PV ? st_pvs_tries != 0 :
