@@ -371,6 +371,13 @@ static const i16 tt_fold_adjustment[4] = {
     -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
 };
 
+/* Extra bucket work per alternate-slot probe, including the remaining
+   replacement overhead after pricing ordinary probes and stores.
+   See artifacts/tt-buckets-latest-2026-11-28/REPORT.md. */
+static const i16 tt_bucket_adjustment[4] = {
+    159, 508, 458, 230         /* 80286, 8088, 8086, 80186 */
+};
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -389,6 +396,7 @@ static i64 vclock_cyc(void) {
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
     r += (i64)tt_fold_adjustment[vcpu_model] * (c_tt_probe + c_tt_store);
+    r += (i64)tt_bucket_adjustment[vcpu_model] * c_tt_alt_probe;
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -470,16 +478,18 @@ i32 vclock_est_nps(i32 nodes) {
    Quiet-history penalties restricted to PV and cut nodes change the tree.
    The reference below measures that tree with the direct TT key fold.
    See artifacts/history-all-current-2026-11-28/REPORT.md.
+   Two-slot TT buckets move the depth-4 tree to 26,833 nodes.
+   See artifacts/tt-buckets-latest-2026-11-28/REPORT.md.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   26801
+#define VCLOCK_CAL_NODES   26833
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21541,  /* 80286 */
-    69609,  /* 8088 */
-    60317,  /* 8086 */
-    34253,  /* 80186 */
+    21571,  /* 80286 */
+    69705,  /* 8088 */
+    60403,  /* 8086 */
+    34299,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -562,6 +572,7 @@ void vclock_reset(void) {
     c_tt_eval = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
+    c_tt_alt_probe = c_tt_alt_hit = 0;
     c_nm_tt = c_nm_capscan = c_nm_qscan = c_nm_qret = c_nm_killer = c_nm_qsort = 0;
 }
 

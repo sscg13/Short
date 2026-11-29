@@ -3,12 +3,9 @@
    One 64 KB far table on the 16-bit target (4096 x 16-byte entries, a single
    far segment in the large model), a plain static array on the gcc build.
 
-   A TT is a cache, not a content-addressed table: the index is a fold of the
-   position signature's words, and a slot is used iff its stored key equals the
-   probed position's key. Single tier by design - a near/L1 tier would only
-   shorten the probe for positions the far table already answers, and near data
-   (DGROUP) is budgeted for strength, not cache tiers (see
-   MEMORY.md / OPTIMIZATION.md).
+   The index is a fold of the position signature's words. Each bucket holds
+   two adjacent slots, with the hashed slot checked first. Both slots use
+   full key comparisons. The single far table keeps near data free for search.
 
    Entry (16 bytes on both builds):
      key(8) | move(2) | score(2) | eval(2) | info(1) | stamp(1)
@@ -59,14 +56,17 @@ i32 c_tt_store = 0;                 /* tt_store entries */
 i32 c_tt_eval = 0;                  /* tt_store_eval attempts */
 i32 c_tt_hit = 0;                   /* probe hits seen by the search */
 i32 c_tt_cut = 0;                   /* probe cutoffs taken */
+i32 c_tt_alt_probe = 0;             /* probes that reach the second slot */
+i32 c_tt_alt_hit = 0;               /* hits in the second slot */
 #endif
 
 #define TT_DEPTH(i)  ((i16)((i) & 0x3F))
 #define TT_FLAG(i)   ((i16)((i) >> 6))
 #define TT_INFO(d,f) ((u8)(((d) & 0x3F) | ((f) << 6)))
+#define TT_HAS_BOUND(i) ((i) != 0 && TT_FLAG(i) != TT_NONE)
 
 /* Fold the four words directly on DOS. The C path keeps the same word fold
-   without relying on pointer aliasing. The table still checks the full key. */
+   without relying on pointer aliasing. Both slots still check the full key. */
 #if defined(__WATCOMC__) && !defined(__386__)
 static u16 tt_fold_key(const Sig *key);
 #pragma aux tt_fold_key = \
@@ -138,17 +138,27 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
 
     PCOUNT(c_tt_probe);
 
-    if (e->info != 0 && e->key == p->sig) {
-        data->move = e->move;
-        data->score = tt_score_from_node(e->score, ply);
-        data->flag = TT_FLAG(e->info);
-        data->depth = TT_DEPTH(e->info);
-        data->eval = e->eval;
-        data->eval_valid = e->stamp & TT_EVAL_VALID;
-        e->stamp = (u8)(tt_generation | data->eval_valid);
-        return 1;
+    if (e->info == 0 || e->key != p->sig) {
+        u16 alternate = data->slot ^ 1;
+        TTEnt *other = &tt_table[alternate];
+        PCOUNT(c_tt_alt_probe);
+        if (other->info == 0 || other->key != p->sig) {
+            if (TT_HAS_BOUND(e->info) && !TT_HAS_BOUND(other->info))
+                data->slot = alternate;
+            return 0;
+        }
+        e = other;
+        data->slot = alternate;
+        PCOUNT(c_tt_alt_hit);
     }
-    return 0;
+    data->move = e->move;
+    data->score = tt_score_from_node(e->score, ply);
+    data->flag = TT_FLAG(e->info);
+    data->depth = TT_DEPTH(e->info);
+    data->eval = e->eval;
+    data->eval_valid = e->stamp & TT_EVAL_VALID;
+    e->stamp = (u8)(tt_generation | data->eval_valid);
+    return 1;
 }
 
 /* Reuse the probed slot. A same-key write fills only eval, preserving every
@@ -157,7 +167,7 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
 void tt_store_eval(Pos *p, u16 slot, Score eval) {
     TTEnt *e = &tt_table[slot];
     PCOUNT(c_tt_eval);
-    if (e->info != 0 && e->key != p->sig && TT_FLAG(e->info) != TT_NONE)
+    if (TT_HAS_BOUND(e->info) && e->key != p->sig)
         return;
     if (e->info == 0 || e->key != p->sig) {
         e->key = p->sig;
@@ -169,19 +179,39 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
     e->stamp = tt_generation | TT_EVAL_VALID;
 }
 
-/* Preserve depth for the same position and for recent collisions. Age a
+/* Empty and eval-only slots rank below every searched result. Age a
    prior-turn collision by two plies, up to four for older entries. */
+static i16 tt_replacement_depth(TTEnt *e) {
+    u8 age, info = e->info;
+    if (info == 0) return -6;
+    if (TT_FLAG(info) == TT_NONE) return -5;
+    age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
+    return TT_DEPTH(info) - (!age ? 0 : age == 2 ? 2 : 4);
+}
+
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid) {
-    TTEnt *e = &tt_table[TT_INDEX(p)];
+    i16 index = (i16)TT_INDEX(p);
+    TTEnt *e = &tt_table[index];
 
     PCOUNT(c_tt_store);
 
-    if (depth < TT_DEPTH(e->info)) {
-        u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
-        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
-            e->key == p->sig)
-            return;
+    if (e->info != 0 && e->key == p->sig) {
+        if (depth < TT_DEPTH(e->info)) return;
+    } else {
+        TTEnt *other = &tt_table[index ^ 1];
+        if (other->info != 0 && other->key == p->sig) {
+            if (depth < TT_DEPTH(other->info)) return;
+            e = other;
+        } else {
+            i16 replace = tt_replacement_depth(e);
+            i16 alternate = tt_replacement_depth(other);
+            if (alternate < replace) {
+                e = other;
+                replace = alternate;
+            }
+            if (depth < replace) return;
+        }
     }
     /* Game and benchmark root depth limits fit the 6-bit field. */
     score = tt_score_to_node(score, ply);
