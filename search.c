@@ -392,8 +392,8 @@ static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     return result;
 }
 
-/* aspiration windows: from depth >= 2 the root search confines itself to a
-   window of +-ASP_DELTA cp around the previous depth's score. A fail (the
+/* aspiration windows: from depth >= 2 the root search narrows its initial
+   window around the previous depth's score. A fail (the
    search result lands at or outside the window - with fail-soft that means
    the true value is outside) widens the window by doubling delta and re-searches.
    A window that contains any root move's exact value must contain the exact
@@ -401,6 +401,12 @@ static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
    fallback re-searches are just wasted nodes. Mate scores never aspirate (the
    full window preserves the exact mate line) and the >4096 cap forces the full
    window so the loop terminates without i16 delta overflow. */
+static i16 aspiration_start_delta(Score prev, Score older) {
+    if (older > -(MATE - MAXPLY) && older < MATE - MAXPLY &&
+        (prev < older - ASP_DELTA || prev > older + ASP_DELTA))
+        return ASP_DELTA * 2;
+    return ASP_DELTA;
+}
 
 static u8 lmr_tab[LMR_TD][LMR_TM];
 
@@ -967,7 +973,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
-    Score prev = -INF;
+    Score prev = -INF, older = -INF;
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
@@ -980,6 +986,7 @@ void search_root(Pos *p, i16 maxdepth) {
         double secs;
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
+            delta = aspiration_start_delta(prev, older);
             asp_lo = prev - delta;
             asp_hi = prev + delta;
         }
@@ -1001,6 +1008,7 @@ void search_root(Pos *p, i16 maxdepth) {
             if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
             else delta *= 2;
         }
+        older = prev;
         prev = bestscore = bsc;
         bf = mfrom(bm); bt = mto(bm);
         t1 = engine_clock();
@@ -1065,7 +1073,7 @@ u16 think(Pos *p, i16 maxdepth) {
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
     u16 bestm = 0;
-    Score prev = -INF;
+    Score prev = -INF, older = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
     clock_t t0 = vtime_mode ? 0 : engine_clock();
@@ -1095,6 +1103,7 @@ u16 think(Pos *p, i16 maxdepth) {
         } else if (deadline > 0 && search_clock() >= deadline) break;
         if (node_limit && cum >= node_limit) break;     /* `go nodes`: spent */
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
+            delta = aspiration_start_delta(prev, older);
             asp_lo = prev - delta;
             asp_hi = prev + delta;
         }
@@ -1119,6 +1128,7 @@ u16 think(Pos *p, i16 maxdepth) {
             else delta *= 2;
         }
         if (stop_now) break;
+        older = prev;
         prev = bsc;
         bestm = bm;
         cum += nodes_search;
@@ -1254,7 +1264,7 @@ int bench(int depth) {
     for (i = 0; i < BENCH_N; i++) {
         Pos p;
         i32 pos_nodes = 0;
-        Score bestscore = -INF, prev = -INF;
+        Score bestscore = -INF, prev = -INF, older = -INF;
         i16 bf = 0, bt = 0;
         clock_t t0, t1;
         double secs;
@@ -1276,6 +1286,7 @@ int bench(int depth) {
             u16 bm = 0;
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
+                delta = aspiration_start_delta(prev, older);
                 asp_lo = prev - delta;
                 asp_hi = prev + delta;
             }
@@ -1297,6 +1308,7 @@ int bench(int depth) {
                 if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
                 else delta *= 2;
             }
+            older = prev;
             prev = bsc;
             pos_nodes += nodes_search;
             if (d == depth) { bestscore = bsc; bf = mfrom(bm); bt = mto(bm); }
@@ -1401,7 +1413,7 @@ int profile(int depth) {
     for (i = 0; i < BENCH_N; i++) {
         Pos p;
         i32 pos_nodes = 0;
-        Score prev = -INF;
+        Score prev = -INF, older = -INF;
         i32 s_an = c_anodes, s_qn = c_qnodes, s_nm = c_nextmove;
         i32 s_mk = c_make, s_uc = c_undo, s_gm = c_gen_moves, s_gc = c_gen_caps, s_gq = c_gen_quiets;
         i32 s_nn = c_nn_make, s_nu = c_nn_undo, s_ev = c_nn_eval, s_rf = c_refresh;
@@ -1420,6 +1432,7 @@ int profile(int depth) {
             Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
+                delta = aspiration_start_delta(prev, older);
                 asp_lo = prev - delta;
                 asp_hi = prev + delta;
             }
@@ -1440,6 +1453,7 @@ int profile(int depth) {
                 if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
                 else delta *= 2;
             }
+            older = prev;
             prev = bsc;
             pos_nodes += nodes_search;
         }
