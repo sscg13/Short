@@ -681,7 +681,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
-    /* Quiescence owns horizon nodes. An upcoming repetition recorded above as
+    /* A checked PV position at depth zero gets the same full reply after
+       evasion as a checked PV position at depth one. */
+    if (depth == 0 && node_type == NODE_PV && ply && ply < 12 &&
+        (in_check = is_attacked(p, p->ks[p->side], p->side ^ 1)))
+        depth = 1;
+
+    /* Quiescence owns the remaining horizon nodes. An upcoming repetition recorded above as
        best = 0 is not visible to qsearch (it searches captures only and cannot
        move into the repeat), so the floor is applied to its return here. */
     if (depth <= 0) {
@@ -712,7 +718,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        neither leave a check unresolved nor open a new line), so its legality
        is_attacked test can be skipped. Computed at every node, including the
        root, whose pseudo-legal moves take the same legality path. */
-    in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);
+    if (!in_check)
+        in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);
     child_type = node_type == NODE_CUT ? NODE_ALL : NODE_CUT;
 
     /* Give a principal-variation evasion one full reply ply before
