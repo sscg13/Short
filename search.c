@@ -1063,6 +1063,15 @@ u16 think(Pos *p, i16 maxdepth) {
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
     tt_new_search();
+    /* Retain quiet ordering across turns while gradually expiring the
+       bonuses and penalties learned in earlier positions. */
+    {
+        i16 side, kind, square;
+        for (side = 0; side < 2; side++)
+            for (kind = 0; kind < 6; kind++)
+                for (square = 0; square < 64; square++)
+                    qhist[side][kind][square] /= 2;
+    }
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
