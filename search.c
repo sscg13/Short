@@ -490,6 +490,11 @@ static void sort_root(void) {
 /* quiescence search                                                  */
 /* ------------------------------------------------------------------ */
 
+static Score scale_rule50(Score score, i16 half) {
+    /* Called at clocks 65-99, after the fifty-move draw check. */
+    return (Score)(((i32)score * (128 - half)) / 64);
+}
+
 /* Stand-pat alpha-beta over captures only, ordered by MVV-LVA (reuses the staged
    generator in caps-only mode). Called at every alpha-beta horizon (depth 0) so the
    eval is stable and material wins/losses don't hide behind the horizon.
@@ -550,6 +555,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
        before this call, which also carries the draw floor into the return. */
     in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);    if (!in_check) {
         stand = evaluate(p);
+        if (half > 64) stand = scale_rule50(stand, half);
         if (stand > best) best = stand;                            /* fail-soft baseline = stand-pat */
         if (stand >= beta) { return stand; }         /* stand-pat cutoff */
         if (stand > alpha) alpha = stand;
@@ -732,6 +738,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             tt_store_eval(p, tt.slot, tt.eval);
         }
         eval = tt.eval;
+        if (half > 64) eval = scale_rule50(eval, half);
 
         /* reverse futility pruning. Skipped while in check (the eval is
            unreliable with the king exposed), at PV nodes (their score becomes a
