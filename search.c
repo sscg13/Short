@@ -321,6 +321,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    where the qsearch probe is the only option and is gated by NMP_MARGIN below. */
 #define NMP_DEPTH  2
 #define NMP_RED    2
+#define NMP_THREAT_MARGIN 120
 /* NMP_MARGIN: centipawn slack on eval >= beta before probing. The
                             shallow (depth 2-3) probes are bare qsearch and can
                             blunder past a quiet defense (measured regression at
@@ -621,6 +622,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     u16 m, ttm = 0, bestmove = 0;
     Score best = -INF, original_alpha = alpha;
     i16 legal = 0, in_check = 0, move_count = 0, upcoming = 0, root_index = 0;
+    i16 null_threat = 0;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
     TTData tt;
 
@@ -771,6 +773,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     rep_n--;
                     return sc;
                 }
+                /* A sharp drop after passing can expose a quiet defense. */
+                null_threat = nd >= 1 && sc <= beta - NMP_THREAT_MARGIN;
             }
         }
     }
@@ -878,7 +882,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         mfl(m) == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
-                        if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
+                        if (R && (node_type == NODE_PV || null_threat)) --R;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
