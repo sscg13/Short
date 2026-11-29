@@ -887,6 +887,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
+                        else if (node_type == NODE_CUT && depth >= 6 && move_count >= 8)
+                            R++;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
