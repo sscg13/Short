@@ -216,7 +216,6 @@ static i16 rep_upcoming(Pos *p, i16 half, i16 ply) {
     /* A single earlier occurrence strictly after the search root closes a
        search cycle. At/before root require two earlier occurrences instead.
        g_sigs includes the current root in normal XBoard play. */
-    if (half < 3) return 0;
     first = rep_begin(half, current);
     for (i = current - 3; i >= first; i -= 2) {
         PCOUNT(c_rep_upscan);
@@ -670,7 +669,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     if (ply) {
 
         if (rep_enter(p, half, ply)) return 0;
-        if (alpha < 0 && rep_upcoming(p, half, ply)) {
+        /* An upcoming repeat first compares against three plies back. */
+        if (half >= 3 && alpha < 0 && rep_upcoming(p, half, ply)) {
             upcoming = 1; best = 0; alpha = 0;
             if (alpha >= beta) { rep_n--; return 0; }
         }
