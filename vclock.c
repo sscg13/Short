@@ -353,18 +353,16 @@ static const OrdCost ord_cost[4] = {
     {  434,   151,  129,    197,    963,  470 }, /* 80186 */
 };
 
-/* The board-only LMP path changes the already-counted make, undo, NNUE and
-   attack work. This per-probe adjustment covers the remaining cost change
-   measured at depth 4. See artifacts/lmp-board-probe-2026-11-28/REPORT.md. */
+/* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
+   charged separately. The geometry filter adds 75/144/272/161 cycles per
+   probe to both rows, after accounting for the skipped attack calls.
+   See artifacts/check-geometry-exact-2026-11-28/REPORT.md. */
 static const i16 lmp_probe_adjustment[4] = {
-    -143, -1664, -708, -483     /* 80286, 8088, 8086, 80186 */
+    -68, -1520, -436, -322     /* 80286, 8088, 8086, 80186 */
 };
 
-/* Residual cost of the board probe after a failed PVS SEE. The ordinary
-   counters already account for skipped make/undo and the attack calls.
-   See artifacts/see-board-probe-2026-11-28/REPORT.md. */
 static const i16 see_probe_adjustment[4] = {
-    49, 122, 306, 61         /* 80286, 8088, 8086, 80186 */
+    124, 266, 578, 222        /* 80286, 8088, 8086, 80186 */
 };
 
 static i64 vclock_cyc(void) {
@@ -458,16 +456,18 @@ i32 vclock_est_nps(i32 nodes) {
    totals on all four CPUs. See artifacts/lmp-board-probe-2026-11-28/REPORT.md.
    The SEE check probe also keeps that tree and reduces the search totals.
    See artifacts/see-board-probe-2026-11-28/REPORT.md.
+   The geometry filter next removes impossible check probes on the same tree.
+   See artifacts/check-geometry-exact-2026-11-28/REPORT.md.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   27351
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21924,  /* 80286 */
-    70877,  /* 8088 */
-    61356,  /* 8086 */
-    34877,  /* 80186 */
+    21768,  /* 80286 */
+    70374,  /* 8088 */
+    60982,  /* 8086 */
+    34656,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

@@ -280,19 +280,22 @@ int see_selftest(void) {
     rep_reset(); tt_clear(); st_pvs_tries = 0;
     if (alphabeta(&p,1,1500,1501,1,0,NODE_CUT) != -(MATE - 1) || st_pvs_tries || rep_n ||
         memcmp(&p,&before,sizeof p)) ++fails;
-    /* Full make is the oracle for a pinned piece, a discovered check from
-       a king move, and ordinary moves with castling and EP state to restore. */
+    /* Full make covers pins, discovered checks, direct pawn and knight checks,
+       and ordinary moves with castling and EP state to restore. */
     {
-        static const char *lmp_fens[] = {
+        static const char *probe_fens[] = {
             "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1",
             "k7/8/8/8/8/8/K7/R7 w - - 0 1",
+            "8/8/5k2/8/4P3/8/8/K7 w - - 0 1",
+            "7k/8/8/4p3/8/5K2/8/8 b - - 0 1",
+            "8/7k/8/8/6N1/8/8/K7 w - - 0 1",
             "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"
         };
         i16 f, j, seen[3] = {0, 0, 0};
         u16 *moves = movebuf[0];
-        for (f = 0; f < (i16)(sizeof lmp_fens / sizeof lmp_fens[0]); f++) {
+        for (f = 0; f < (i16)(sizeof probe_fens / sizeof probe_fens[0]); f++) {
             i16 n, us;
-            parse_fen(&p, lmp_fens[f]); before = p;
+            parse_fen(&p, probe_fens[f]); before = p;
             us = p.side;
             n = gen_moves(&p, moves);
             for (j = 0; j < n; j++) {

@@ -270,8 +270,17 @@ i16 see_ge(Pos *p, u16 m, i16 threshold);
    when cast to u8.  Keep this lookup inline in the search hot path: the old
    out-of-module helper compiled to a 71-byte far routine on 16-bit Watcom. */
 extern u8 king_line[256];
+enum {
+    KING_RAY = 1,
+    KING_ADJACENT = 2, /* also tested by attack_opt.asm */
+    KING_KNIGHT = 4,
+    KING_DIAGONAL = 8,
+    KING_STRAIGHT = 16,
+    KING_WHITE_PAWN = 32,
+    KING_BLACK_PAWN = 64
+};
 #define sq_on_king_line(p, sq, s) \
-    (king_line[(u8)((sq) - (p)->ks[(s)])] != 0)
+    (king_line[(u8)((sq) - (p)->ks[(s)])] & KING_RAY)
 i16 gen_moves(Pos *p, u16 *list);
 #ifdef ASM_GENCAPS
 /* -AsmGenCaps builds: hand-written capture generator (gen_opt.asm).  The move

@@ -729,11 +729,21 @@ static void king_line_build(void) {
         i16 kr = k >> 4, kf = k & 7;
         for (sq = 0; sq < 128; sq += ((sq & 7) == 7) ? 9 : 1) {
             i16 sr = sq >> 4, sf = sq & 7;
-            if (kr == sr || kf == sf || kr + kf == sr + sf || kr - kf == sr - sf)
-                king_line[(u8)(sq - k)] |= 1;
+            i16 delta = sq - k;
+            if (kr == sr || kf == sf)
+                king_line[(u8)delta] |= KING_RAY | KING_STRAIGHT;
+            if (kr + kf == sr + sf || kr - kf == sr - sf)
+                king_line[(u8)delta] |= KING_RAY | KING_DIAGONAL;
             if (sq != k && sr - kr >= -1 && sr - kr <= 1 &&
                 sf - kf >= -1 && sf - kf <= 1)
-                king_line[(u8)(sq - k)] |= 2;
+                king_line[(u8)delta] |= KING_ADJACENT;
+            if (delta == 14 || delta == -14 || delta == 18 || delta == -18 ||
+                delta == 31 || delta == -31 || delta == 33 || delta == -33)
+                king_line[(u8)delta] |= KING_KNIGHT;
+            if (delta == -15 || delta == -17)
+                king_line[(u8)delta] |= KING_WHITE_PAWN;
+            if (delta == 15 || delta == 17)
+                king_line[(u8)delta] |= KING_BLACK_PAWN;
         }
     }
 }

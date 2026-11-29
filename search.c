@@ -364,18 +364,28 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
 #define LMP_DEPTH 3
 static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
 
-/* Apply only the board changes an ordinary move needs for the two attack
-   tests. Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
+/* Both kings enter this probe out of check. Ordinary moves can discover a
+   check along a ray from the source or directly attack from the destination.
+   Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
+    static const u8 direct_check[16] = {
+        0, KING_WHITE_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
+        KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0,
+        0, KING_BLACK_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
+        KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0
+    };
     i16 from = mfrom(m), to = mto(m), us = p->side, them = us ^ 1;
-    i16 king = p->ks[us], king_move = TY(pc) == 6;
+    i16 king = p->ks[us], target = p->ks[them], king_move = TY(pc) == 6;
+    i16 legal = !king_move && !sq_on_king_line(p, from, us);
+    i16 can_check = (king_line[(u8)(from - target)] & KING_RAY) ||
+                    (king_line[(u8)(to - target)] & direct_check[pc]);
     i16 result = -1;
+    if (legal && !can_check) return 0;
     p->board[from] = EMPTY;
     p->board[to] = pc;
     if (king_move) p->ks[us] = to;
-    if ((!king_move && !sq_on_king_line(p, from, us)) ||
-        !is_attacked(p, p->ks[us], them))
-        result = is_attacked(p, p->ks[them], us);
+    if (legal || !is_attacked(p, p->ks[us], them))
+        result = can_check && is_attacked(p, target, us);
     if (king_move) p->ks[us] = king;
     p->board[from] = pc;
     p->board[to] = captured;
