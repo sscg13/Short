@@ -134,24 +134,29 @@ static int search_state_selftest(void) {
         /* The index mask discards these distinct high bits of the key. */
         p.sig = 0x1000;
         original.sig = 0x2000;
+        passed.sig = 0x3000;
         tt_clear();
         tt_store(&p, 0, 8, 70, TT_EXACT, 0, 42, 1);
-        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
-        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval_valid &&
-                 hit.eval == 42, "TT preserves deeper recent collision");
-        tt_new_search();
-        st_check(!tt_probe(&original, 0, &hit), "TT collision misses");
+        st_check(!tt_probe(&original, 0, &hit), "TT bucket collision misses");
         tt_store_eval(&original, hit.slot, 12);
-        tt_store(&p, 0, 7, 30, TT_LOWER, 0, 0, 0);
-        tt_store(&original, 0, 5, 30, TT_LOWER, 0, 0, 0);
-        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval == 42,
-                 "TT preserves searched result and refreshes its generation");
-        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
-        st_check(!tt_probe(&original, 0, &hit), "TT protects a recently probed result");
+        st_check(tt_probe(&original, 0, &hit) && hit.flag == TT_NONE &&
+                 hit.eval_valid && hit.eval == 12, "TT caches eval in the spare slot");
+        tt_store(&original, 0, 9, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.depth == 9 &&
+                 hit.eval_valid && hit.eval == 12, "TT keeps eval with the second bound");
+        tt_store(&passed, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&passed, 0, &hit), "TT keeps both deeper recent bounds");
+        tt_store_eval(&passed, hit.slot, 22);
+        st_check(!tt_probe(&passed, 0, &hit), "TT eval-only store keeps both bounds");
         tt_new_search();
-        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
-        st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
-                 "TT ages a stale collision and discards its static eval");
+        tt_store(&p, 0, 7, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval == 42,
+                 "TT preserves same-key depth and refreshes its generation");
+        tt_store(&passed, 0, 7, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 &&
+                 !tt_probe(&original, 0, &hit), "TT replaces the older deep collision");
+        st_check(tt_probe(&passed, 0, &hit) && hit.depth == 7 && !hit.eval_valid,
+                 "TT replacement drops the evicted key's static eval");
         tt_clear();
     }
     nnue_active = 0;

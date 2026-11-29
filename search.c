@@ -1374,6 +1374,7 @@ int profile(int depth) {
     c_tt_eval = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
+    c_tt_alt_probe = c_tt_alt_hit = 0;
     c_see = c_see_step = 0;
     c_lmp = c_lmp_probe = c_see_probe = 0;
 
@@ -1453,6 +1454,7 @@ int profile(int depth) {
     printf("profile tt_probe=%ld tt_store=%ld tt_eval=%ld tt_hit=%ld tt_cut=%ld\n",
            (long)c_tt_probe, (long)c_tt_store, (long)c_tt_eval,
            (long)c_tt_hit, (long)c_tt_cut);
+    printf("profile tt_alt_probe=%ld tt_alt_hit=%ld\n", (long)c_tt_alt_probe, (long)c_tt_alt_hit);
     printf("profile see=%ld see_step=%ld\n", (long)c_see, (long)c_see_step);
     printf("profile lmp=%ld probes=%ld see_probes=%ld\n",
            (long)c_lmp, (long)c_lmp_probe, (long)c_see_probe);
