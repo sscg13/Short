@@ -734,7 +734,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            returning. */
         if (eval - depth * RFP_MARGIN >= beta) {
             rep_n--;
-            return (Score)(((i32)eval + (i32)beta) / 2);
+            return beta;
         }
 
         /* null-move pruning: when the static eval already beats beta, the
