@@ -705,7 +705,8 @@ i16 gen_moves(Pos *p, u16 *list) {
 
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
-/* MVV-LVA: victim material * 16 - attacker type. Promotions get a bonus.
+/* Capture order: victim material * 16 minus weighted attacker material.
+   Promotions get a bonus.
    The score depends ONLY on the (victim type, attacker type) pair, so a
    tiny 8x8 table (128 B) precomputes it once instead of a per-move score
    buffer or the mval*16 arithmetic on every selection pass. */
@@ -715,8 +716,11 @@ u8 king_line[256];
 static void mvv_build(void) {
     i16 v, a;
     for (v = 0; v < 8; v++)
-        for (a = 0; a < 8; a++)
-            mvv_tab[v][a] = mval[v] * 16 - a;
+        for (a = 0; a < 8; a++) {
+            /* Retain the king's last-place tiebreak within a victim tier. */
+            i16 attacker = a == 6 ? mval[5] : mval[a];
+            mvv_tab[v][a] = mval[v] * 16 - attacker * 4 - a;
+        }
 }
 
 static void king_line_build(void) {
@@ -751,8 +755,7 @@ static void king_line_build(void) {
 /* MVV-LVA capture score, inlined at its call sites. next_move makes 93,314
    comparisons per bench-4 run; as a function that was a real far call each
    time (512 cycles/step on the 80186 vs 274 for the inlined quiet step, see
-   artifacts/orderbench-2026-11-07). Score and order are unchanged: same
-   table, same victim/promotion rules. mv is a register-resident move word at
+   artifacts/orderbench-2026-11-07). mv is a register-resident move word at
    both call sites, so the repeated subexpressions cost nothing. */
 #define MVV_LVA(p, mv) \
     (mvv_tab[(mfl(mv) == MF_EP) ? 1 : \
