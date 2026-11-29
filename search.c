@@ -755,7 +755,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
         if (depth >= NMP_DEPTH) {
-            if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
+            /* Prefer an earlier full-move search over a null probe when a
+               slightly shallower exact or upper bound fell below beta. */
+            if (eval >= beta + NMP_MARGIN &&
+                !(ttm && tt.score < beta && tt.depth >= depth - 2 &&
+                  (tt.flag == TT_EXACT || tt.flag == TT_UPPER) &&
+                  rep_prev_path[rep_n - 1] == -1) &&
+                has_np_material(p)) {
                 i16 R = NMP_RED + depth / 6;
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
                 Score sc;
