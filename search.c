@@ -855,6 +855,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                               !sq_on_king_line(p, mfrom(m), us)) ||
                              !is_attacked(p, p->ks[us], p->side);
             if (legal_move) {
+                i16 history_depth = depth;
                 legal = 1;
                 move_count++;
                 is_cap = (u.cap != EMPTY) || (flags == ((u16)MF_EP << 12));
@@ -894,6 +895,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
                         if (score > alpha)
                             score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
+                        else
+                            history_depth = new_depth + 1;
                     } else
                         score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                     if (score > alpha && score < beta) {
@@ -939,7 +942,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
-                        qhist_update(us, pc, m, -(i16)(depth * depth));
+                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
                 }
             } else {
                 undo_move(p, m, &u);
