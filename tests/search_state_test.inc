@@ -113,6 +113,33 @@ static int search_state_selftest(void) {
             }
         }
     }
+    /* A promoted countermove and a displaced killer both appear once. */
+    for (c = 0; c < 3; c++) {
+        u16 first_killer = MK(0x32, 0x12, 0, 0);
+        u16 second_killer = MK(0x33, 0x13, 0, 0);
+        u16 reply = MK(c == 1 ? 0x64 : 0x34, 0x14, 0, 0);
+        u16 tt_move = c == 2 ? reply : 0;
+        parse_fen(&p, "4k3/8/8/8/8/8/2PPP3/4K3 w - - 0 1");
+        n = gen_moves(&p, st_all);
+        na = 0;
+        mgen_init(&p, &mg, 0, first_killer, second_killer, tt_move, reply, 0);
+        while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
+        st_check(na == n && m == 0, "countermove picker preserves the move count");
+        if (c == 0)
+            st_check(na >= 3 && st_got[0] == first_killer && st_got[1] == reply &&
+                     st_got[2] == second_killer, "valid reply precedes the second killer");
+        else if (c == 1)
+            st_check(na >= 2 && st_got[0] == first_killer && st_got[1] == second_killer,
+                     "invalid reply preserves killer order");
+        else
+            st_check(na >= 3 && st_got[0] == reply && st_got[1] == first_killer &&
+                     st_got[2] == second_killer, "TT reply is already first");
+        for (i = 0; i < n; i++) {
+            j = 0;
+            for (ep = 0; ep < na; ep++) if (st_got[ep] == st_all[i]) j++;
+            st_check(j == 1, "countermove picker yields each move once");
+        }
+    }
     /* A former rook killer can match a pawn push only with a promotion. */
     for (c = 0; c < 2; c++) {
         i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;

@@ -899,6 +899,19 @@ again:
         goto again;
 
     case MG_KILLERS:
+        /* A usable contextual reply goes immediately after the first killer.
+           Leave the displaced second killer first in the sorted quiets. */
+        if (g->idx == 1 && g->cm && g->cm != g->ttm &&
+            g->cm != g->k0 && g->cm != g->k1) {
+            PCOUNT(c_nm_killer);
+            if (quiet_killer_ok(p, g->cm)) {
+                u16 second = g->k1;
+                g->k1 = g->cm;
+                g->cm = second;
+                g->idx++;
+                return g->k1;
+            }
+        }
         if (g->idx < 2) {
             u16 k = (g->idx == 0) ? g->k0 : g->k1;
             g->idx++;
@@ -928,10 +941,8 @@ again:
                 i16 s;
                 PCOUNT(c_nm_qscan);
                 s = (*history)[TY(p->board[mfrom(q)]) - 1][(q >> 6) & 0x3F];
-                /* the replies that refuted the opponent's last move and our own
-                   move before it go first among the quiets; they are only
-                   guesses, so they outrank the history row rather than
-                   blocking the stage */
+                /* Give the contextual replies and any displaced second
+                   killer priority over ordinary history. */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
                 qscore[i] = s;
