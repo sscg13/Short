@@ -701,7 +701,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             if (node_type != NODE_PV && tt.depth >= depth && tt.score >= best &&
                 rep_prev_path[rep_n - 1] == -1) {
                 if (tt.flag == TT_EXACT) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
-                if (tt.flag == TT_LOWER && tt.score >= beta) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
+                if (tt.flag == TT_LOWER && tt.score >= beta) {
+                    /* A quiet TT refutation can also order sibling positions. */
+                    if (node_type == NODE_CUT && ttm && ttm != killers[ply][0] &&
+                        (ttm & 0xF000U) == 0 && p->board[mto(ttm)] == EMPTY) {
+                        killers[ply][1] = killers[ply][0];
+                        killers[ply][0] = ttm;
+                    }
+                    PCOUNT(c_tt_cut); rep_n--; return tt.score;
+                }
                 if (tt.flag == TT_UPPER && tt.score <= alpha) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
             }
         }
