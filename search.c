@@ -343,6 +343,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    not reduced at all); the root is exempt, because any root move can become the
    best move and a reduced scout that fails low there is never re-verified. */
 #define LMR_MOVES 4
+#define LMR_GOOD_HISTORY 64
 #define LMR_TD    32    /* lmr_tab rows: node depth 0..31 (row 31 saturates) */
 #define LMR_TM    64    /* lmr_tab cols: moves already searched 0..63 (col 63 saturates) */
 
@@ -878,7 +879,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         mfl(m) == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
-                        if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
+                        /* Reward a quiet with repeated or deep cutoffs. Skip
+                           its history lookup if the depth floor absorbs it. */
+                        if (R && (node_type == NODE_PV ||
+                                  (R <= depth - 2 &&
+                                   qhist[us][TY(pc) - 1][(m >> 6) & 0x3F] >= LMR_GOOD_HISTORY)))
+                            --R;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
