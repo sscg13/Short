@@ -283,7 +283,7 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
     *h = v;
 }
 
-#define MAX_QDEPTH 8    /* longest capture chain past the search leaf; guards against
+#define MAX_QDEPTH 6    /* longest capture chain past the search leaf; guards against
                            qsearch explosions (deep recapture lines) */
 
 /* reverse futility pruning: a non-PV node whose static eval already beats
