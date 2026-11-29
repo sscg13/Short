@@ -136,7 +136,7 @@ static void rt_root_halfmove(const char *fen, i16 promotion) {
         search_clear_ordering(); tt_clear(); vclock_reset();
         search_set_limits(0, 0); stop_now = 0;
         g_sigs_n = 1; g_sigs[0] = p.sig; rep_reset();
-        if (path == 0) best = think(&p, 1);
+        if (path == 0) best = think(&p, 1, 0);
         else search_root(&p, 1);
         pawns = quiets = 0;
         for (i = 0; i < root_n; ++i) {

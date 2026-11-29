@@ -58,14 +58,14 @@ int time_selftest(void) {
     vtime_mode = 0;
     /* Depth 2 crosses the 64-node real-clock poll in both eval modes. */
     tm_prepare(&p, bench_fens[1]);
-    first = think(&p, 1);
+    first = think(&p, 1, 0);
     first_nodes = vtotal_nodes;
     tm_check(first != 0 && time_test_depth == 1, "baseline completed depth");
     tm_prepare(&p, bench_fens[1]);
     original = p;
     soft_deadline = 1;
     deadline = (clock_t)1000000L;
-    m = think(&p, 4);
+    m = think(&p, 4, 0);
     tm_check(m == first && time_test_depth == 1 && !stop_now,
              "real soft stop after completed depth");
     tm_check(memcmp(&p, &original, sizeof p) == 0 && rep_n == 0 && !nnue_active,
@@ -73,7 +73,7 @@ int time_selftest(void) {
     tm_prepare(&p, bench_fens[1]);
     original = p;
     deadline = (clock_t)(first_nodes + 1);
-    m = think(&p, 4);
+    m = think(&p, 4, 0);
     tm_check(stop_now && time_test_depth == 1 && m == first,
              "real hard stop keeps prior completed depth");
     tm_check(memcmp(&p, &original, sizeof p) == 0 && rep_n == 0 && !nnue_active,
@@ -82,7 +82,7 @@ int time_selftest(void) {
        position can finish before the first poll when its children qsearch. */
     tm_prepare(&p, bench_fens[1]);
     deadline = 1;
-    m = think(&p, 4);
+    m = think(&p, 4, 0);
     tm_check(m == 0 && time_test_depth == 0 && stop_now,
              "no completed depth returns legal-fallback sentinel");
 
@@ -103,7 +103,7 @@ int time_selftest(void) {
                      g_sigs_n == 1 && g_sigs[0] == p.sig &&
                      memcmp(&p, &original, sizeof p) == 0,
                      "terminal root score/PV/history");
-            m = think(&p, 4);
+            m = think(&p, 4, 0);
             tm_check(!m && !pv_len[0] && !rep_n && !nnue_active &&
                      memcmp(&p, &original, sizeof p) == 0,
                      "terminal root driver returns no move");
@@ -114,16 +114,34 @@ int time_selftest(void) {
        partial depth. Exercise all bench positions against a full depth 2. */
     for (i = 0; i < BENCH_N; ++i) {
         tm_prepare(&p, bench_fens[i]);
-        think(&p, 1);
+        think(&p, 1, 0);
         first_nodes = vtotal_nodes;
         tm_prepare(&p, bench_fens[i]);
-        full = think(&p, 2);
+        full = think(&p, 2, 0);
         tm_prepare(&p, bench_fens[i]);
         soft_deadline = (clock_t)(first_nodes + 1);
         deadline = (clock_t)10000000L;
-        m = think(&p, 4);
+        m = think(&p, 4, 0);
         tm_check(time_test_depth == 2 && m == full && !stop_now,
                  "soft target preserves full depth and aspiration retries");
+    }
+
+    {
+        const char *forced = "3r4/5pkQ/2p1pp2/1P5p/8/p5P1/1b3PPK/1B1r4 b - - 1 32";
+        tm_prepare(&p, forced); original = p;
+        first = think(&p, 4, 1);
+        tm_check(root_n > 1 && root_legal_count == 1 && time_test_depth == 2 &&
+                 first == MK(0x75, 0x66, 0, 0) && !stop_now &&
+                 memcmp(&p, &original, sizeof p) == 0 && rep_n == 0,
+                 "banked search stops after depth two with one legal move");
+        tm_prepare(&p, forced);
+        m = think(&p, 4, 0);
+        tm_check(m == first && time_test_depth == 4,
+                 "explicit search keeps deepening on a forced move");
+        tm_prepare(&p, bench_fens[0]);
+        m = think(&p, 4, 1);
+        tm_check(m && time_test_depth == 4,
+                 "banked search keeps deepening with multiple legal moves");
     }
 
 #ifdef VCLOCK
@@ -140,10 +158,10 @@ int time_selftest(void) {
             fixture = NULL;
             for (i = 0; i < BENCH_N; ++i) {
                 tm_prepare(&p, bench_fens[i]);
-                first = think(&p, 1);
+                first = think(&p, 1, 0);
                 first_ms = vclock_charge();
                 tm_prepare(&p, bench_fens[i]);
-                think(&p, 2);
+                think(&p, 2, 0);
                 second_ms = vclock_charge();
                 if (second_ms > first_ms + 100) { fixture = bench_fens[i]; break; }
             }
@@ -154,7 +172,7 @@ int time_selftest(void) {
             vclock_set_limits(1, second_ms + 10000);
             /* Deliberately stale host deadlines must be ignored. */
             soft_deadline = deadline = 1;
-            m = think(&p, 4);
+            m = think(&p, 4, 0);
             tm_check(m == first && time_test_depth == 1 && !stop_now,
                      "virtual soft stops only after complete depth");
             tm_check(time_test_clock_calls == 0, "virtual soft ignores host clock");
@@ -164,7 +182,7 @@ int time_selftest(void) {
             original = p;
             vclock_set_limits(0, first_ms + (second_ms - first_ms) / 2);
             soft_deadline = deadline = 1;
-            m = think(&p, 4);
+            m = think(&p, 4, 0);
             tm_check(stop_now && time_test_depth == 1 && m == first,
                      "virtual hard interrupts incomplete depth");
             tm_check(time_test_clock_calls == 0, "virtual hard ignores host clock");

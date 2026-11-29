@@ -456,6 +456,7 @@ static i16 has_np_material(Pos *p) {
 static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
+static i16 root_legal_count;
 
 /* selection sort the root moves by last iteration's score (best first) */
 static void sort_root(void) {
@@ -927,7 +928,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
-    if (ply && rep_n > 0) rep_n--;           /* root has no search-path entry */
+    if (ply) {
+        if (rep_n > 0) rep_n--;              /* root has no search-path entry */
+    } else {
+        root_legal_count = move_count;
+    }
     if (!legal) {
         /* mate scores: -(MATE - ply) so the root prefers the SHORTEST mate.
            in_check was computed on entry at every ply, including the root. */
@@ -1038,7 +1043,7 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think(Pos *p, i16 maxdepth, i16 bank_managed) {
     i16 d, i;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
@@ -1089,6 +1094,11 @@ u16 think(Pos *p, i16 maxdepth) {
             else delta *= 2;
         }
         if (stop_now) break;
+        /* The first pass has a full window and visits every legal root move.
+           On a forced move, keep one more round of ordering information and
+           save the remaining time for positions with a choice. */
+        if (bank_managed && d == 1 && root_legal_count == 1 && maxdepth > 2)
+            maxdepth = 2;
         prev = bsc;
         bestm = bm;
         cum += nodes_search;

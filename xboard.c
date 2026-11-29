@@ -215,7 +215,7 @@ static void xb_go(void) {
                  (long)soft_ms, (long)hard_ms);
         }
     }
-    m = think(&gpos, TIMED_SEARCH_DEPTH);
+    m = think(&gpos, TIMED_SEARCH_DEPTH, xb_st <= 0 && (vtime_mode || xb_time_cs >= 0));
     if (vtime_mode) {
         i32 cn = vtotal_nodes;
         i32 cms = vclock_charge();
@@ -394,7 +394,8 @@ static void uci_go(char *a) {
     dbgf("uci go: side=%d depth=%d nodes=%ld mtg=%d soft_ms=%ld hard_ms=%ld\n",
          gpos.side, depth, (long)nodes, mtg, (long)soft_ms, (long)hard_ms);
 
-    m = think(&gpos, depth);
+    m = think(&gpos, depth, !depth_seen && nodes <= 0 && movetime <= 0 &&
+                            (gpos.side ? btime : wtime) >= 0);
     if (vtime_mode) vclock_charge();
     search_set_limits(0, 0);
     search_set_node_limit(0);
