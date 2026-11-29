@@ -555,7 +555,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
     in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);    if (!in_check) {
         stand = evaluate(p);
         if (stand > best) best = stand;                            /* fail-soft baseline = stand-pat */
-        if (stand >= beta) { return stand; }         /* stand-pat cutoff */
+        if (stand >= beta) {
+            /* A static cutoff establishes a lower bound. Temper it toward
+               beta unless the window is already in the mate band. */
+            if (beta <= -MATE + MAXPLY) return stand;
+            return (Score)(((i32)stand + (i32)beta) / 2);
+        }
         if (stand > alpha) alpha = stand;
     }
 
