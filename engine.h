@@ -387,7 +387,7 @@ int mem_probe(void);
    One far 64 KB table on the 16-bit target (4096 x 16-byte entries), plain
    array on gcc. Probe/store keyed on the full Pos.sig; see tt.c. */
 enum { TT_EXACT = 0, TT_LOWER = 1, TT_UPPER = 2, TT_NONE = 3 };
-/* Probe returns the selected slot even on a miss, for an eager eval write.
+/* Probe returns the selected slot even on a miss, for later writes.
    Eval validity is independent of the search bound/depth. */
 typedef struct {
     u16 move;
@@ -400,6 +400,8 @@ void tt_clear(void);                                    /* empty the table */
 void tt_new_search(void);                               /* advance the game-search generation */
 i16 tt_probe(Pos *p, i16 ply, TTData *data);             /* 1 = hit */
 void tt_store_eval(Pos *p, u16 slot, Score eval);
+void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
+                   i16 ply, Score eval, i16 eval_valid);
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid);
 

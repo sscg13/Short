@@ -171,9 +171,9 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
 
 /* Preserve depth for the same position and for recent collisions. Age a
    prior-turn collision by two plies, up to four for older entries. */
-void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
-              Score eval, i16 eval_valid) {
-    TTEnt *e = &tt_table[TT_INDEX(p)];
+void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
+                   i16 ply, Score eval, i16 eval_valid) {
+    TTEnt *e = &tt_table[slot];
 
     PCOUNT(c_tt_store);
 
@@ -200,4 +200,9 @@ void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
     e->eval = eval;
     e->info = TT_INFO(depth, flag);
     e->stamp = (u8)(tt_generation | eval_valid);
+}
+
+void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
+              Score eval, i16 eval_valid) {
+    tt_store_slot(p, (u16)TT_INDEX(p), move, depth, score, flag, ply, eval, eval_valid);
 }

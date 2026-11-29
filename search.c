@@ -945,14 +945,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* mate scores: -(MATE - ply) so the root prefers the SHORTEST mate.
            in_check was computed on entry at every ply, including the root. */
         Score r = in_check ? (Score)-(MATE - ply) : 0;
-        if (ply && !stop_now) tt_store(p, 0, depth, r, TT_EXACT, ply, tt.eval, tt.eval_valid);
+        if (ply && !stop_now)
+            tt_store_slot(p, tt.slot, 0, depth, r, TT_EXACT, ply, tt.eval, tt.eval_valid);
         return r;
     }
     if (ply && !stop_now && (!upcoming || best > 0)) {
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
-        tt_store(p, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
+        tt_store_slot(p, tt.slot, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
     }
     return best;
 }
@@ -1655,7 +1656,8 @@ int sbench(void) {
         ttpr += BENCH_ACC(t0, t1);
         t0 = BENCH_NOW();
         MAME_MARK(0x1e);
-        for (i = 0; i < iters; i++) tt_store(&pos, list[0], 5, 100, TT_EXACT, 0, 100, 1);
+        for (i = 0; i < iters; i++)
+            tt_store_slot(&pos, tt.slot, list[0], 5, 100, TT_EXACT, 0, 100, 1);
         MAME_MARK(0x1f);
         t1 = BENCH_NOW();
         ttst += BENCH_ACC(t0, t1);

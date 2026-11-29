@@ -365,10 +365,14 @@ static const i16 see_probe_adjustment[4] = {
     124, 266, 578, 222        /* 80286, 8088, 8086, 80186 */
 };
 
-/* Direct key folds shorten probes and bound stores. Eval-only stores reuse
-   a slot and pay no fold. See artifacts/tt-key-fold-2026-11-28/REPORT.md. */
+/* Direct key folds shorten probes. Bound stores reuse the probed slot,
+   as eval-only writes already did. Each adjustment is relative to the
+   original costs in the CPU table. */
 static const i16 tt_fold_adjustment[4] = {
     -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
+};
+static const i16 tt_store_adjustment[4] = {
+    -211, -678, -740, -429
 };
 
 static i64 vclock_cyc(void) {
@@ -383,12 +387,11 @@ static i64 vclock_cyc(void) {
     r += (i64)w->nm  * (c_nn_make + c_nn_undo);
     r += (i64)w->rf  * c_refresh;
     r += (i64)w->ev  * c_nn_eval;
-    r += (i64)w->tp  * c_tt_probe;
-    r += (i64)w->ts  * c_tt_store;
+    r += ((i64)w->tp + tt_fold_adjustment[vcpu_model]) * c_tt_probe;
+    r += ((i64)w->ts + tt_store_adjustment[vcpu_model]) * c_tt_store;
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
-    r += (i64)tt_fold_adjustment[vcpu_model] * (c_tt_probe + c_tt_store);
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -486,16 +489,18 @@ i32 vclock_est_nps(i32 nodes) {
    Retaining the previous TT move on an upper-bound write changes the tree
    to 25,963 nodes. The existing model matches the new level within 0.1%
    on every CPU.
+   Reusing the probed slot for bound stores keeps that tree and saves
+   76/135/237/71 measured cycles per bound store in CPU order.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   25963
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21665,  /* 80286 */
-    69915,  /* 8088 */
-    60548,  /* 8086 */
-    34435,  /* 80186 */
+    21659,  /* 80286 */
+    69903,  /* 8088 */
+    60526,  /* 8086 */
+    34428,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
