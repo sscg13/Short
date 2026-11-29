@@ -792,14 +792,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
             i16 us, pc, is_cap, child_half, legal_move = 0;
+            u16 flags;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
             if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip
                                                                   (the TT move's only validity test) */
+            flags = m & 0xF000U;
             /* Late-move pruning takes precedence over SEE at its eligible
                depths. The depth-one deficit can lower the move threshold. */
-            if (prune_late && !first && best > -MATE + MAXPLY && mfl(m) == 0) {
+            if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 captured = p->board[mto(m)];
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
@@ -843,13 +845,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                is_attacked test. Otherwise (in check, king move, EP, or an aligned
                from-square) the real test decides. */
             if (!legal_move)
-                legal_move = (!in_check && TY(pc) != 6 && mfl(m) != MF_EP &&
+                legal_move = (!in_check && TY(pc) != 6 && flags != ((u16)MF_EP << 12) &&
                               !sq_on_king_line(p, mfrom(m), us)) ||
                              !is_attacked(p, p->ks[us], p->side);
             if (legal_move) {
                 legal = 1;
                 move_count++;
-                is_cap = (u.cap != EMPTY) || (mfl(m) == MF_EP);
+                is_cap = (u.cap != EMPTY) || (flags == ((u16)MF_EP << 12));
                 child_half = (TY(pc) == 1 || is_cap) ? 0 : half + 1;
                 if (first) {
                     /* First move: keep PV, or alternate cut/all. */
@@ -874,7 +876,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        alpha is re-searched at full depth. */
                     i16 new_depth = depth - 1;
                     if (move_count >= LMR_MOVES && ply != 0 &&
-                        mfl(m) == 0 && u.cap == EMPTY) {
+                        flags == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
@@ -908,7 +910,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* killer + history: a true quiet (no promo/ep/castle flag, empty
                        target) that caused the cutoff gets a depth^2 bonus; the deeper
                        the cutoff, the more reliable the move, so it dominates. */
-                    if (ply && !stop_now && mfl(m) == 0 && u.cap == EMPTY) {
+                    if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
                         i16 dd = depth * depth;
                         if (m != killers[ply][0]) {  /* a move already in killer slot 0 must
                                                         not be duplicated into slot 1 - the
@@ -929,7 +931,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
-                    if (!stop_now && mfl(m) == 0 && u.cap == EMPTY)
+                    if (!stop_now && flags == 0 && u.cap == EMPTY)
                         qhist_update(us, pc, m, -(i16)(depth * depth));
                 }
             } else {
