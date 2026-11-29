@@ -367,6 +367,13 @@ static const i16 see_probe_adjustment[4] = {
     49, 122, 306, 61         /* 80286, 8088, 8086, 80186 */
 };
 
+/* Extra bucket work per second-slot probe, including the replacement
+   overhead left over after charging ordinary TT probes and stores.
+   See artifacts/tt-buckets-2026-11-28/REPORT.md. */
+static const i16 tt_bucket_adjustment[4] = {
+    162, 717, 513, 309       /* 80286, 8088, 8086, 80186 */
+};
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -384,6 +391,7 @@ static i64 vclock_cyc(void) {
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
+    r += (i64)tt_bucket_adjustment[vcpu_model] * c_tt_alt_probe;
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -458,16 +466,18 @@ i32 vclock_est_nps(i32 nodes) {
    totals on all four CPUs. See artifacts/lmp-board-probe-2026-11-28/REPORT.md.
    The SEE check probe also keeps that tree and reduces the search totals.
    See artifacts/see-board-probe-2026-11-28/REPORT.md.
+   Two-slot TT buckets change the tree to 27,322 nodes. The references below
+   use the new tree. See artifacts/tt-buckets-2026-11-28/REPORT.md.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   27351
+#define VCLOCK_CAL_NODES   27322
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21924,  /* 80286 */
-    70877,  /* 8088 */
-    61356,  /* 8086 */
-    34877,  /* 80186 */
+    21945,  /* 80286 */
+    70970,  /* 8088 */
+    61422,  /* 8086 */
+    34917,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -550,6 +560,7 @@ void vclock_reset(void) {
     c_tt_eval = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
+    c_tt_alt_probe = c_tt_alt_hit = 0;
     c_nm_tt = c_nm_capscan = c_nm_qscan = c_nm_qret = c_nm_killer = c_nm_qsort = 0;
 }
 

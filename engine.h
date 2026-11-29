@@ -183,6 +183,8 @@ extern i32 c_tt_store;      /* transposition-table store entry */
 extern i32 c_tt_eval;       /* eager static-eval store attempts */
 extern i32 c_tt_hit;        /* TT probe hits seen by the search */
 extern i32 c_tt_cut;        /* TT cutoffs taken */
+extern i32 c_tt_alt_probe;  /* probes that reach the second slot */
+extern i32 c_tt_alt_hit;    /* hits in the second slot */
 #ifdef PROFILE
 int profile(int depth);
 #endif
