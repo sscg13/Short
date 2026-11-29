@@ -483,16 +483,19 @@ i32 vclock_est_nps(i32 nodes) {
    Comparing masked move flags directly retains the same tree and lowers
    both residual rows by 9/117/122/42 cycles per node. See
    artifacts/search-flag-mask-2026-11-28/REPORT.md.
+   Halving the quiet-history bonus for TT moves changes the tree to 26,188
+   nodes. The measured level matches the existing residual rows within
+   four cycles per node on each CPU.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   26135
+#define VCLOCK_CAL_NODES   26188
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21743,  /* 80286 */
-    70189,  /* 8088 */
-    60792,  /* 8086 */
-    34564,  /* 80186 */
+    21740,  /* 80286 */
+    70163,  /* 8088 */
+    60770,  /* 8086 */
+    34552,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
