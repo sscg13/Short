@@ -491,16 +491,19 @@ i32 vclock_est_nps(i32 nodes) {
    on every CPU.
    Reusing the probed slot for bound stores keeps that tree and saves
    76/135/237/71 measured cycles per bound store in CPU order.
+   Widening aspiration retries from the fail-soft score changes the tree
+   to 25,981 nodes. The measured level fits the existing coefficients
+   within 0.1%.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   25963
+#define VCLOCK_CAL_NODES   25981
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21659,  /* 80286 */
+    21662,  /* 80286 */
     69903,  /* 8088 */
-    60526,  /* 8086 */
-    34428,  /* 80186 */
+    60530,  /* 8086 */
+    34432,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
