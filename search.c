@@ -158,6 +158,7 @@ i32 c_rep_scan = 0, c_rep_upscan = 0, c_rep_lookup = 0;
 i32 c_qnodes = 0;                   /* qsearch entries */
 i32 c_lmp = 0;                      /* late-move prunes taken */
 i32 c_lmp_probe = 0;                /* board-only tests of late quiets */
+i32 c_see_probe = 0;                /* board-only tests after a failed PVS SEE */
 #endif
 
 static i32 nodes_search;
@@ -363,13 +364,12 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
 #define LMP_DEPTH 3
 static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
 
-/* Apply only the board changes an ordinary quiet needs for the two attack
+/* Apply only the board changes an ordinary move needs for the two attack
    tests. Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
-static i16 lmp_probe(Pos *p, u16 m, i16 pc) {
+static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     i16 from = mfrom(m), to = mto(m), us = p->side, them = us ^ 1;
     i16 king = p->ks[us], king_move = TY(pc) == 6;
     i16 result = -1;
-    PCOUNT(c_lmp_probe);
     p->board[from] = EMPTY;
     p->board[to] = pc;
     if (king_move) p->ks[us] = to;
@@ -378,7 +378,7 @@ static i16 lmp_probe(Pos *p, u16 m, i16 pc) {
         result = is_attacked(p, p->ks[them], us);
     if (king_move) p->ks[us] = king;
     p->board[from] = pc;
-    p->board[to] = EMPTY;
+    p->board[to] = captured;
     return result;
 }
 
@@ -779,7 +779,6 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
             i16 us, pc, is_cap, child_half, legal_move = 0;
-            i16 see_prune = 0;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
@@ -792,7 +791,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 p->board[mto(m)] == EMPTY &&
                 move_count >= lmp_moves[depth] &&
                 best > -MATE + MAXPLY && beta < MATE - MAXPLY) {
-                i16 probe = lmp_probe(p, m, pc);
+                i16 probe = pruning_probe(p, m, pc, EMPTY);
+                PCOUNT(c_lmp_probe);
                 if (probe <= 0) {
                     if (probe == 0) {
                         move_count++;
@@ -804,11 +804,24 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             } else if (!first && depth <= PVS_SEE_DEPTH &&
                        !in_check && node_type != NODE_PV && best > -MATE + MAXPLY &&
                        beta < MATE - MAXPLY && mfl(m) == 0 && TY(pc) != 6) {
+                i16 captured = p->board[mto(m)];
 #ifdef SEE_TEST
                 ++st_pvs_tries;
 #endif
-                see_prune = !see_ge(p, m,
-                    pvs_see_threshold[p->board[mto(m)] != EMPTY][depth]);
+                if (!see_ge(p, m, pvs_see_threshold[captured != EMPTY][depth])) {
+                    i16 probe = pruning_probe(p, m, pc, captured);
+                    PCOUNT(c_see_probe);
+                    if (probe <= 0) {
+#ifdef SEE_TEST
+                        if (probe == 0) ++st_pvs_prunes;
+#endif
+                        continue;
+                    }
+#ifdef SEE_TEST
+                    ++st_pvs_checks_kept;
+#endif
+                    legal_move = 1;
+                }
             }
             path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
                                                         counter-move lookup */
@@ -823,20 +836,6 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                               !sq_on_king_line(p, mfrom(m), us)) ||
                              !is_attacked(p, p->ks[us], p->side);
             if (legal_move) {
-                if (see_prune) {
-                    /* Test checks on the real child board, only when SEE failed.
-                       Its attack work is charged by the existing clock counter. */
-                    if (!is_attacked(p, p->ks[p->side], us)) {
-#ifdef SEE_TEST
-                        ++st_pvs_prunes;
-#endif
-                        undo_move(p, m, &u);
-                        continue;
-                    }
-#ifdef SEE_TEST
-                    ++st_pvs_checks_kept;
-#endif
-                }
                 legal = 1;
                 move_count++;
                 is_cap = (u.cap != EMPTY) || (mfl(m) == MF_EP);
@@ -1366,7 +1365,7 @@ int profile(int depth) {
     c_tt_hit = 0;
     c_tt_cut = 0;
     c_see = c_see_step = 0;
-    c_lmp = c_lmp_probe = 0;
+    c_lmp = c_lmp_probe = c_see_probe = 0;
 
     b0 = engine_clock();
     for (i = 0; i < BENCH_N; i++) {
@@ -1445,7 +1444,8 @@ int profile(int depth) {
            (long)c_tt_probe, (long)c_tt_store, (long)c_tt_eval,
            (long)c_tt_hit, (long)c_tt_cut);
     printf("profile see=%ld see_step=%ld\n", (long)c_see, (long)c_see_step);
-    printf("profile lmp=%ld probes=%ld\n", (long)c_lmp, (long)c_lmp_probe);
+    printf("profile lmp=%ld probes=%ld see_probes=%ld\n",
+           (long)c_lmp, (long)c_lmp_probe, (long)c_see_probe);
     printf("profile rep scans=%ld upscans=%ld lookups=%ld\n",
            (long)c_rep_scan, (long)c_rep_upscan, (long)c_rep_lookup);
     return 0;

@@ -360,6 +360,13 @@ static const i16 lmp_probe_adjustment[4] = {
     -143, -1664, -708, -483     /* 80286, 8088, 8086, 80186 */
 };
 
+/* Residual cost of the board probe after a failed PVS SEE. The ordinary
+   counters already account for skipped make/undo and the attack calls.
+   See artifacts/see-board-probe-2026-11-28/REPORT.md. */
+static const i16 see_probe_adjustment[4] = {
+    49, 122, 306, 61         /* 80286, 8088, 8086, 80186 */
+};
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -384,6 +391,7 @@ static i64 vclock_cyc(void) {
     r += (i64)see_cost[vcpu_model].entry * c_see;
     r += (i64)see_cost[vcpu_model].step * c_see_step;
     r += (i64)lmp_probe_adjustment[vcpu_model] * c_lmp_probe;
+    r += (i64)see_probe_adjustment[vcpu_model] * c_see_probe;
     {
         const OrdCost *o = &ord_cost[vcpu_model];
         r += (i64)o->cap    * c_nm_capscan;
@@ -448,16 +456,18 @@ i32 vclock_est_nps(i32 nodes) {
 
    2026-11-28: board-only LMP keeps the depth-4 tree and reduces the search
    totals on all four CPUs. See artifacts/lmp-board-probe-2026-11-28/REPORT.md.
+   The SEE check probe also keeps that tree and reduces the search totals.
+   See artifacts/see-board-probe-2026-11-28/REPORT.md.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   27351
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    22126,  /* 80286 */
-    71567,  /* 8088 */
-    61941,  /* 8086 */
-    35210,  /* 80186 */
+    21924,  /* 80286 */
+    70877,  /* 8088 */
+    61356,  /* 8086 */
+    34877,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -534,6 +544,7 @@ void vclock_reset(void) {
     c_rep_scan = c_rep_upscan = c_rep_lookup = 0;
     c_see = c_see_step = 0;
     c_lmp_probe = 0;
+    c_see_probe = 0;
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;

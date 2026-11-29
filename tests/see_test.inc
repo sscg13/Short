@@ -281,7 +281,7 @@ int see_selftest(void) {
     if (alphabeta(&p,1,1500,1501,1,0,NODE_CUT) != -(MATE - 1) || st_pvs_tries || rep_n ||
         memcmp(&p,&before,sizeof p)) ++fails;
     /* Full make is the oracle for a pinned piece, a discovered check from
-       a king move, and ordinary quiets with castling and EP state to restore. */
+       a king move, and ordinary moves with castling and EP state to restore. */
     {
         static const char *lmp_fens[] = {
             "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1",
@@ -294,13 +294,13 @@ int see_selftest(void) {
             i16 n, us;
             parse_fen(&p, lmp_fens[f]); before = p;
             us = p.side;
-            n = gen_quiets(&p, moves);
+            n = gen_moves(&p, moves);
             for (j = 0; j < n; j++) {
                 Undo u;
                 i16 actual, expected;
                 u16 m = moves[j];
                 if (mfl(m)) continue;
-                actual = lmp_probe(&p, m, p.board[mfrom(m)]);
+                actual = pruning_probe(&p, m, p.board[mfrom(m)], p.board[mto(m)]);
                 if (memcmp(&p, &before, sizeof p)) {
                     ++fails;
                     p = before;
@@ -311,7 +311,7 @@ int see_selftest(void) {
                 undo_move(&p, m, &u);
                 seen[expected + 1]++;
                 if (actual != expected) {
-                    printf("LMP probe differs from full make: fixture=%d move=%04X\n",
+                    printf("Pruning probe differs from full make: fixture=%d move=%04X\n",
                            f, (unsigned)m);
                     ++fails;
                 }

@@ -177,6 +177,7 @@ extern i32 c_rep_scan, c_rep_upscan, c_rep_lookup;
 extern i32 c_possig;        /* pos_sig entry */
 extern i32 c_see, c_see_step; /* SEE entry / least-attacker scan */
 extern i32 c_lmp_probe;     /* board-only legality and check probe */
+extern i32 c_see_probe;     /* board-only check after a failed shallow PVS SEE */
 extern i32 c_tt_probe;      /* transposition-table probe entry */
 extern i32 c_tt_store;      /* transposition-table store entry */
 extern i32 c_tt_eval;       /* eager static-eval store attempts */
