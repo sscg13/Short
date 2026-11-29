@@ -291,6 +291,7 @@ static void qhist_update(Pos *p, u16 m, i16 delta) {
    searching - even a move that loses the whole margin keeps the score above
    beta. RFP_MARGIN is the centipawn slack per ply (the deeper the node, the
    wider the margin it needs to be "safe"). There is no depth cap. */
+#define RFP_ALL_MARGIN 40
 
 /* Shallow non-PV SEE pruning. Allow more material loss as depth grows:
    quiets: -80 * depth; captures: -20 * depth^2, in material centipawns.
@@ -607,7 +608,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
    PV first moves and full-window re-searches stay PV; their
    scouts expect a cut. Non-PV children (including null moves) alternate cut
    and all. Reduced probes expect a cut; an unreduced retry restores the
-   parent's child expectation. Cut and all currently share every pruning gate. */
+   parent's child expectation. Expected all nodes use more RFP slack. */
 typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 
 /* At ply zero, callers supply root_m/root_score and use NODE_PV. Root moves
@@ -732,7 +733,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        if (eval - depth * RFP_MARGIN >=
+            beta + (node_type == NODE_ALL ? RFP_ALL_MARGIN : 0)) {
             rep_n--;
             return (Score)(((i32)eval + (i32)beta) / 2);
         }
