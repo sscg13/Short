@@ -760,7 +760,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            either way (its clocks are 0-7); in the rare endgame where the guard
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
-        if (depth >= NMP_DEPTH) {
+        /* At an expected all node, require a full reply to a null move.
+           The shallower capture-only probe can miss a quiet refutation. */
+        if (depth >= NMP_DEPTH && (node_type == NODE_CUT || depth >= NMP_RED + 2)) {
             if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
                 i16 R = NMP_RED + depth / 6;
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
