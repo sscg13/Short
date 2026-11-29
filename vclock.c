@@ -486,16 +486,18 @@ i32 vclock_est_nps(i32 nodes) {
    Retaining the previous TT move on an upper-bound write changes the tree
    to 25,963 nodes. The existing model matches the new level within 0.1%
    on every CPU.
+   Halving quiet-history bonuses for TT moves changes the tree to 25,987
+   nodes. The same cost coefficients fit the measured level within 0.1%.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   25963
+#define VCLOCK_CAL_NODES   25987
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21665,  /* 80286 */
-    69915,  /* 8088 */
-    60548,  /* 8086 */
-    34435,  /* 80186 */
+    21669,  /* 80286 */
+    69900,  /* 8088 */
+    60532,  /* 8086 */
+    34424,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

@@ -918,7 +918,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, dd);
+                        /* A TT move already benefited from a previous search. */
+                        qhist_update(us, pc, m, m == ttm ? (dd + 1) >> 1 : dd);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
