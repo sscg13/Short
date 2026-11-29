@@ -608,10 +608,10 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
 
 /* Expected node types, supplied by the caller rather than inferred from the
    current window. A PV node stays PV even if alpha rises to beta - 1.
-   PV first moves and full-window re-searches stay PV; their
-   scouts expect a cut. Non-PV children (including null moves) alternate cut
-   and all. Reduced probes expect a cut; an unreduced retry restores the
-   parent's child expectation. Cut and all currently share every pruning gate. */
+   PV first moves and full-window re-searches stay PV. Non-PV first moves
+   and null moves alternate cut and all. Late scouts expect a cut; a full-depth
+   retry after a reduced probe restores the parent's child expectation.
+   Cut and all currently share every pruning gate. */
 typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 
 /* At ply zero, callers supply root_m/root_score and use NODE_PV. Root moves
@@ -902,8 +902,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                         else
                             history_depth = new_depth + 1;
-                    } else
-                        score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
+                    } else {
+                        /* The first move failed to cut. A later move is more
+                           likely to fail low, which is a cutoff for the child. */
+                        score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
+                    }
                     if (score > alpha && score < beta) {
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
