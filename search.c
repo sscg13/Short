@@ -863,13 +863,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        score < beta avoids a wasted re-search on an already-proven cutoff.
                        LMR: a late quiet move is searched at a reduced depth from lmr_tab
                        (never below depth 1 - a qsearch probe on a quiet move only sees
-                       captures and can miss quiet defenses). A PV node's score has to be
-                       exact for the parent's line too, so it takes one ply less reduction
-                       than a cut node at the same table slot, and a slot worth a single
-                       ply is left unreduced (the guard: without it R - 1 would pass 0 and
-                       then -1, a no-op today because `new_depth < depth - 1` below decides
-                       whether a reduction happened, but an extension on the shallow rows if
-                       that test ever changes). The root stays out of it: every root move is
+                       captures and can miss quiet defenses). Expected cut nodes use the
+                       full reduction. PV nodes soften the reduction by one ply down
+                       to zero. Expected all nodes soften reductions of at least two
+                       plies, leaving the one-ply reductions in place. Every root move is
                        a candidate best move, and a reduced root scout that fails low is
                        never re-searched, which measured -3.9 Elo when it was allowed
                        (artifacts/pv-lmr-2026-11-11/REPORT.md). A reduced search that beats
@@ -880,6 +877,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
+                        else if (node_type == NODE_ALL && R > 1) --R;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
