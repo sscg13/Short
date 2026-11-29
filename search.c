@@ -146,6 +146,7 @@ void search_set_node_limit(i32 nodes) {
 
 #ifdef TIME_TEST
 static i16 time_test_depth, time_test_clock_calls, time_test_fake_clock;
+static Score time_test_score;
 static clock_t time_test_clock(void);
 #define search_clock() time_test_clock()
 #else
@@ -1049,9 +1050,12 @@ static void print_score_uci(Score score) {
     }
 }
 
+#define ROOT_SCORE_DROP 60
+
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
 u16 think(Pos *p, i16 maxdepth) {
     i16 d, i;
+    i16 extra_depth_available = 1;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
@@ -1062,6 +1066,7 @@ u16 think(Pos *p, i16 maxdepth) {
     clock_t t0 = vtime_mode ? 0 : engine_clock();
 #ifdef TIME_TEST
     time_test_depth = 0;
+    time_test_score = -INF;
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
     tt_new_search();
@@ -1079,6 +1084,7 @@ u16 think(Pos *p, i16 maxdepth) {
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
+        Score previous_score = prev;
         u16 bm = 0;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
@@ -1118,6 +1124,7 @@ u16 think(Pos *p, i16 maxdepth) {
 #endif
 #ifdef TIME_TEST
         time_test_depth = d;
+        time_test_score = bsc;
 #endif
         if (uci_mode) {
             /* UCI `info`: milliseconds and nodes for the whole move, score from
@@ -1156,10 +1163,15 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
-        /* A soft stop uses the last fully completed depth, including all
-           aspiration retries. A hard stop can interrupt those retries. */
+        /* A drop between completed iterations can earn one more depth.
+           The hard limit still stops the search within that depth. */
         if (vtime_mode ? vclock_soft_hit() :
-            (soft_deadline > 0 && search_clock() >= soft_deadline)) break;
+            (soft_deadline > 0 && search_clock() >= soft_deadline)) {
+            if (!extra_depth_available || !bm || bsc <= -(MATE - MAXPLY) ||
+                previous_score >= MATE - MAXPLY || bsc > previous_score - ROOT_SCORE_DROP)
+                break;
+            extra_depth_available = 0;
+        }
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
