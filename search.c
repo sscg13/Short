@@ -761,6 +761,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 Score sc;
                 i16 saved_floor = rep_floor, saved_game = rep_game;
                 i16 saved_ep;
+                /* A large static surplus can support a shorter null probe.
+                   Leave at least one ply before quiescence in that case. */
+                if (nd >= 2 && eval >= beta + 180) --nd;
                 rep_floor = rep_n; rep_game = 0;
                 path_move[ply] = 0;             /* the null move has no counter slot */
                 saved_ep = nm_make(p);
