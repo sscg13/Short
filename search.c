@@ -681,17 +681,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
-    /* Quiescence owns horizon nodes. An upcoming repetition recorded above as
-       best = 0 is not visible to qsearch (it searches captures only and cannot
-       move into the repeat), so the floor is applied to its return here. */
-    if (depth <= 0) {
-        Score _r = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH);
-        if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
-        return _r > best ? _r : best;
-    }
-
-    /* Transposition table (non-root only). */
-    if (ply) {
+    /* A cached full-search bound may also settle a non-PV node at depth zero.
+       Nodes reduced below zero still enter quiescence without a probe. */
+    if (ply && (depth > 0 || (depth == 0 && node_type != NODE_PV))) {
         if (tt_probe(p, ply, &tt)) {
             /* A full-key hit means the same position, so the stored move is
                pseudo-legal here; the move loop's own-piece test below still
@@ -705,6 +697,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 if (tt.flag == TT_UPPER && tt.score <= alpha) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
             }
         }
+    }
+
+    /* Quiescence owns horizon nodes. An upcoming repetition recorded above as
+       best = 0 is not visible to qsearch (it searches captures only and cannot
+       move into the repeat), so the floor is applied to its return here. */
+    if (depth <= 0) {
+        Score _r = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH);
+        if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
+        return _r > best ? _r : best;
     }
 
     /* in-check status of the side to move: a non-king, non-EP move from a
