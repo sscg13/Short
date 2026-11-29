@@ -775,7 +775,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 rep_floor = saved_floor; rep_game = saved_game;
                 if (sc >= beta && !stop_now) {
                     rep_n--;
-                    return sc;
+                    /* A pass proves a cutoff more reliably than its exact
+                       score. Keep mate-like results at the cutoff bound. */
+                    if (sc <= -(MATE - MAXPLY) || sc >= MATE - MAXPLY)
+                        return beta;
+                    return (Score)(((i32)sc + (i32)beta) / 2);
                 }
             }
         }
