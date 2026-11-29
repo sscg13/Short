@@ -65,14 +65,25 @@ i32 c_tt_cut = 0;                   /* probe cutoffs taken */
 #define TT_FLAG(i)   ((i16)((i) >> 6))
 #define TT_INFO(d,f) ((u8)(((d) & 0x3F) | ((f) << 6)))
 
-/* index: fold the four 16-bit words of the key (no 64-bit shifts or divides
-   on the 16-bit target) and mask to the power-of-two size. The words are
-   16-bit on both builds so an 8-byte copy fills them exactly. */
-static i16 tt_index(Sig key) {
+/* Fold the four words directly on DOS. The C path keeps the same word fold
+   without relying on pointer aliasing. The table still checks the full key. */
+#if defined(__WATCOMC__) && !defined(__386__)
+static u16 tt_fold_key(const Sig *key);
+#pragma aux tt_fold_key = \
+    "mov ax, es:[bx]" \
+    "xor ax, es:[bx+2]" \
+    "xor ax, es:[bx+4]" \
+    "xor ax, es:[bx+6]" \
+    parm [es bx] value [ax] modify exact [ax]
+#else
+static u16 tt_fold_key(const Sig *key) {
     u16 w[4];
-    memcpy(w, &key, 8);
-    return (i16)((w[0] ^ w[1] ^ w[2] ^ w[3]) & TT_MASK);
+    memcpy(w, key, sizeof w);
+    return (u16)(w[0] ^ w[1] ^ w[2] ^ w[3]);
 }
+#endif
+
+#define TT_INDEX(p) (tt_fold_key(&(p)->sig) & TT_MASK)
 
 /* Mate-score conversion between the search's ROOT-relative encoding and the
    entry's NODE-relative encoding. The search scores a position by the ply of
@@ -120,7 +131,7 @@ void tt_new_search(void) {
 i16 tt_probe(Pos *p, i16 ply, TTData *data) {
     TTEnt *e;
 
-    data->slot = (u16)tt_index(p->sig);
+    data->slot = (u16)TT_INDEX(p);
     data->eval = 0;
     data->eval_valid = 0;
     e = &tt_table[data->slot];
@@ -162,7 +173,7 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
    prior-turn collision by two plies, up to four for older entries. */
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid) {
-    TTEnt *e = &tt_table[tt_index(p->sig)];
+    TTEnt *e = &tt_table[TT_INDEX(p)];
 
     PCOUNT(c_tt_store);
 

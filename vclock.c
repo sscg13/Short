@@ -365,6 +365,12 @@ static const i16 see_probe_adjustment[4] = {
     124, 266, 578, 222        /* 80286, 8088, 8086, 80186 */
 };
 
+/* Direct key folds shorten probes and bound stores. Eval-only stores reuse
+   a slot and pay no fold. See artifacts/tt-key-fold-2026-11-28/REPORT.md. */
+static const i16 tt_fold_adjustment[4] = {
+    -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
+};
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -382,6 +388,7 @@ static i64 vclock_cyc(void) {
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
+    r += (i64)tt_fold_adjustment[vcpu_model] * (c_tt_probe + c_tt_store);
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -458,16 +465,18 @@ i32 vclock_est_nps(i32 nodes) {
    See artifacts/see-board-probe-2026-11-28/REPORT.md.
    The geometry filter next removes impossible check probes on the same tree.
    See artifacts/check-geometry-exact-2026-11-28/REPORT.md.
+   Folding TT keys directly reduces probe and store cost on the same tree.
+   See artifacts/tt-key-fold-2026-11-28/REPORT.md.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   27351
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21768,  /* 80286 */
-    70374,  /* 8088 */
-    60982,  /* 8086 */
-    34656,  /* 80186 */
+    21729,  /* 80286 */
+    70216,  /* 8088 */
+    60836,  /* 8086 */
+    34552,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
