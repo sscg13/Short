@@ -794,14 +794,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
             if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip
                                                                   (the TT move's only validity test) */
-            /* Check late quiets before doing the full make or SEE. At depth
-               one, a large static deficit lets us start after two legal moves.
-               The board probe still preserves checks and move legality. */
+            /* Check late quiets before doing the full make or SEE. A large
+               static deficit starts pruning after two legal moves at depth
+               one or six at depth two. The board probe preserves checks. */
             if (!first && depth <= LMP_DEPTH && node_type != NODE_PV &&
                 !in_check && mfl(m) == 0 &&
                 p->board[mto(m)] == EMPTY &&
                 (move_count >= lmp_moves[depth] ||
-                 (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180)) &&
+                 (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180) ||
+                 (depth == 2 && move_count >= 6 && tt.eval <= alpha - 300)) &&
                 best > -MATE + MAXPLY && beta < MATE - MAXPLY) {
                 i16 probe = pruning_probe(p, m, pc, EMPTY);
                 PCOUNT(c_lmp_probe);
