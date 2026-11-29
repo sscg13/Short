@@ -167,6 +167,19 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        tt_store(&p, remembered, 8, 40, TT_EXACT, 0, 0, 0);
+        tt_store(&original, replacement, 8, 20, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered && hit.flag == TT_EXACT,
+                 "TT protects a recent exact score in a same-depth collision");
+        tt_store(&p, replacement, 8, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == replacement && hit.flag == TT_LOWER,
+                 "TT exact score protection applies only to collisions");
+        tt_store(&p, remembered, 8, 40, TT_EXACT, 0, 0, 0);
+        tt_new_search();
+        tt_store(&original, replacement, 8, 20, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == replacement && hit.flag == TT_LOWER,
+                 "TT replaces a stale exact result in a same-depth collision");
+        tt_clear();
     }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);

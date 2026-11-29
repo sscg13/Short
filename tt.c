@@ -174,14 +174,21 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid) {
     TTEnt *e = &tt_table[TT_INDEX(p)];
+    u8 info = e->info;
+    i16 old_depth = TT_DEPTH(info);
 
     PCOUNT(c_tt_store);
 
-    if (depth < TT_DEPTH(e->info)) {
+    if (depth < old_depth) {
         u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
-        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
+        if (!age || depth + (age == 2 ? 2 : 4) < old_depth ||
             e->key == p->sig)
             return;
+    } else if (flag != TT_EXACT && depth == old_depth && info &&
+               TT_FLAG(info) == TT_EXACT &&
+               (e->stamp & TT_GENERATION_MASK) == tt_generation && e->key != p->sig) {
+        /* Prefer an exact score in a same-depth, current-search collision. */
+        return;
     }
     /* Game and benchmark root depth limits fit the 6-bit field. */
     score = tt_score_to_node(score, ply);
