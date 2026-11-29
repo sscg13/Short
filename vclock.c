@@ -353,6 +353,13 @@ static const OrdCost ord_cost[4] = {
     {  434,   151,  129,    197,    963,  470 }, /* 80186 */
 };
 
+/* The board-only LMP path changes the already-counted make, undo, NNUE and
+   attack work. This per-probe adjustment covers the remaining cost change
+   measured at depth 4. See artifacts/lmp-board-probe-2026-11-28/REPORT.md. */
+static const i16 lmp_probe_adjustment[4] = {
+    -143, -1664, -708, -483     /* 80286, 8088, 8086, 80186 */
+};
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -376,6 +383,7 @@ static i64 vclock_cyc(void) {
     r += (i64)rep_cost[vcpu_model].lookup * c_rep_lookup;
     r += (i64)see_cost[vcpu_model].entry * c_see;
     r += (i64)see_cost[vcpu_model].step * c_see_step;
+    r += (i64)lmp_probe_adjustment[vcpu_model] * c_lmp_probe;
     {
         const OrdCost *o = &ord_cost[vcpu_model];
         r += (i64)o->cap    * c_nm_capscan;
@@ -438,15 +446,18 @@ i32 vclock_est_nps(i32 nodes) {
    See artifacts/net3-ema-promotion-2026-11-18/REPORT.md and
    artifacts/8086-deskpro-2026-11-23/REPORT.md.
 
+   2026-11-28: board-only LMP keeps the depth-4 tree and reduces the search
+   totals on all four CPUs. See artifacts/lmp-board-probe-2026-11-28/REPORT.md.
+
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   27351
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    23139,  /* 80286 */
-    74995,  /* 8088 */
-    64852,  /* 8086: direct deskpro8086, was 8088 x 54,971/64,289 (64,126) */
-    36826,  /* 80186 */
+    22126,  /* 80286 */
+    71567,  /* 8088 */
+    61941,  /* 8086 */
+    35210,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -522,6 +533,7 @@ void vclock_reset(void) {
     c_possig = 0;
     c_rep_scan = c_rep_upscan = c_rep_lookup = 0;
     c_see = c_see_step = 0;
+    c_lmp_probe = 0;
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;

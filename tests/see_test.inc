@@ -280,6 +280,45 @@ int see_selftest(void) {
     rep_reset(); tt_clear(); st_pvs_tries = 0;
     if (alphabeta(&p,1,1500,1501,1,0,NODE_CUT) != -(MATE - 1) || st_pvs_tries || rep_n ||
         memcmp(&p,&before,sizeof p)) ++fails;
+    /* Full make is the oracle for a pinned piece, a discovered check from
+       a king move, and ordinary quiets with castling and EP state to restore. */
+    {
+        static const char *lmp_fens[] = {
+            "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1",
+            "k7/8/8/8/8/8/K7/R7 w - - 0 1",
+            "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"
+        };
+        i16 f, j, seen[3] = {0, 0, 0};
+        u16 *moves = movebuf[0];
+        for (f = 0; f < (i16)(sizeof lmp_fens / sizeof lmp_fens[0]); f++) {
+            i16 n, us;
+            parse_fen(&p, lmp_fens[f]); before = p;
+            us = p.side;
+            n = gen_quiets(&p, moves);
+            for (j = 0; j < n; j++) {
+                Undo u;
+                i16 actual, expected;
+                u16 m = moves[j];
+                if (mfl(m)) continue;
+                actual = lmp_probe(&p, m, p.board[mfrom(m)]);
+                if (memcmp(&p, &before, sizeof p)) {
+                    ++fails;
+                    p = before;
+                }
+                do_make(&p, m, &u);
+                expected = is_attacked(&p, p.ks[us], us ^ 1) ? -1 :
+                           is_attacked(&p, p.ks[us ^ 1], us);
+                undo_move(&p, m, &u);
+                seen[expected + 1]++;
+                if (actual != expected) {
+                    printf("LMP probe differs from full make: fixture=%d move=%04X\n",
+                           f, (unsigned)m);
+                    ++fails;
+                }
+            }
+        }
+        if (!seen[0] || !seen[1] || !seen[2]) ++fails;
+    }
     nnue_enabled = old_enabled; nnue_active = old_active;
     printf("SEE selftest: fixtures=%d oracle=%ld threshold=%ld restoration=%ld failures=%d\n",
            (int)(1+2*sizeof see_cases/sizeof see_cases[0]),(long)oracle_cases,
