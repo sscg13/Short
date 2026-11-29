@@ -558,13 +558,16 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
     if (in_check) mgen_init(p, &mg, ply, 0, 0, 0, 0, 0);  /* all legal evasions */
     else          mgen_init_q(p, &mg, ply);          /* captures only, MVV-LVA */
 
+    /* With no TT move or killers, the picker only returns moves generated
+       for this side. Outside check they are all captures or promotions. */
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;
-        i16 us, pc, is_cap, child_half, legal_move = 0;
+        i16 us, pt, child_half, legal_move = 0;
+        u16 from;
         Score score;
         if (stop_now) break;                     /* abort: stop trying moves at this node */
-        pc = p->board[mfrom(m)];
-        if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip */
+        from = mfrom(m);
+        pt = TY(p->board[from]);
 #ifndef NO_SEE_PRUNING
         /* Keep every check evasion and special move. Ordinary captures whose
            least-attacker exchange loses material do not enter qsearch. */
@@ -572,15 +575,14 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
 #endif
         do_make(p, m, &u);
         us = p->side ^ 1;
-        if (!in_check && TY(pc) != 6 && mfl(m) != MF_EP &&
-            !sq_on_king_line(p, mfrom(m), us))
+        if (!in_check && pt != 6 && (m & 0xF000U) != ((u16)MF_EP << 12) &&
+            !sq_on_king_line(p, from, us))
             legal_move = 1;
         else if (!is_attacked(p, p->ks[us], p->side))
             legal_move = 1;
         if (legal_move) {
             legal = 1;
-            is_cap = (u.cap != EMPTY) || (mfl(m) == MF_EP);
-            child_half = (TY(pc) == 1 || is_cap) ? 0 : half + 1;
+            child_half = in_check && pt != 1 && u.cap == EMPTY ? half + 1 : 0;
             score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1);
             undo_move(p, m, &u);
             if (score > best) best = score;      /* fail-soft: track the best move */
