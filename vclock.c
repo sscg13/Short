@@ -197,10 +197,10 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    part of the plan cost they carry is unchanged in kind. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   2203,   2782,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   5550,   6555,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   4285,   5413,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   3207,   3780,   1181,   1228 }, /* 80186 */
+    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   2115,   2694,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   5233,   6238,   2246,   2389 }, /* 8088 */
+    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   4036,   5164,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   3082,   3655,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -495,16 +495,18 @@ i32 vclock_est_nps(i32 nodes) {
    13/71/56/31 cycles on the 26,836-node tree.
    Using generated move data directly in quiescence lowers rn/rm by
    59/217/165/106 cycles on the 26,525-node tree.
+   The frontier PV recapture extension refits rn/rm by -88/-317/-249/-125
+   cycles to match the measured 26,965-node tree.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   26525
+#define VCLOCK_CAL_NODES   26965
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21532,  /* 80286 */
-    69447,  /* 8088 */
-    60161,  /* 8086 */
-    34212,  /* 80186 */
+    21230,  /* 80286 */
+    68527,  /* 8088 */
+    59357,  /* 8086 */
+    33754,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

@@ -264,6 +264,7 @@ i16 qhist[2][6][64];   /* quiet-history: side, piece-type-1, to-square-compact *
 u16 counter_move[64][12];
 u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
+#define PATH_CAPTURE 16   /* spare bit outside the piece type and color */
 static i16 path_pc[MAXPLY];
 
 /* A new game/position must not inherit ordering learned in earlier games. */
@@ -844,8 +845,6 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                 }
             }
-            path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
-                                                        counter-move lookup */
             do_make(p, m, &u);
             us = p->side ^ 1;                        /* mover */
             /* Legality: if not in check, a non-king, non-EP move from a square off
@@ -858,14 +857,23 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                              !is_attacked(p, p->ks[us], p->side);
             if (legal_move) {
                 i16 history_depth = depth;
+                i16 child_depth = depth - 1;
                 legal = 1;
                 move_count++;
                 is_cap = (u.cap != EMPTY) || (flags == ((u16)MF_EP << 12));
                 child_half = (TY(pc) == 1 || is_cap) ? 0 : half + 1;
+                path_move[ply] = m;
+                path_pc[ply] = pc | (is_cap ? PATH_CAPTURE : 0);
+                /* A frontier PV recapture gets one full reply. Bits 6-11
+                   identify the square of the previous capture. */
+                if (depth == 1 && node_type == NODE_PV && ply && ply < 12 &&
+                    is_cap && path_move[ply - 1] && (path_pc[ply - 1] & PATH_CAPTURE) &&
+                    ((m ^ path_move[ply - 1]) & 0x0FC0U) == 0)
+                    child_depth = 1;
                 if (first) {
                     /* First move: keep PV, or alternate cut/all. */
                     first = 0;
-                    score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half,
+                    score = -alphabeta(p, child_depth, -beta, -alpha, ply + 1, child_half,
                                       node_type == NODE_PV ? NODE_PV : child_type);
                 } else {
                     /* PVS: zero-window search; re-search full window only if it beats alpha.
@@ -876,33 +884,33 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        exact for the parent's line too, so it takes one ply less reduction
                        than a cut node at the same table slot, and a slot worth a single
                        ply is left unreduced (the guard: without it R - 1 would pass 0 and
-                       then -1, a no-op today because `new_depth < depth - 1` below decides
+                       then -1, a no-op today because `new_depth < child_depth` below decides
                        whether a reduction happened, but an extension on the shallow rows if
                        that test ever changes). The root stays out of it: every root move is
                        a candidate best move, and a reduced root scout that fails low is
                        never re-searched, which measured -3.9 Elo when it was allowed
                        (artifacts/pv-lmr-2026-11-11/REPORT.md). A reduced search that beats
                        alpha is re-searched at full depth. */
-                    i16 new_depth = depth - 1;
+                    i16 new_depth = child_depth;
                     /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
                     if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
                         flags == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         if (node_type == NODE_PV) R = (R > 1) ? (i16)(R - 1) : 0;
-                        new_depth = depth - 1 - R;
+                        new_depth = child_depth - R;
                         if (new_depth < 1) new_depth = 1;
                     }
-                    if (new_depth < depth - 1) {
+                    if (new_depth < child_depth) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
                         if (score > alpha)
-                            score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
+                            score = -alphabeta(p, child_depth, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                         else
                             history_depth = new_depth + 1;
                     } else
-                        score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
+                        score = -alphabeta(p, child_depth, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                     if (score > alpha && score < beta) {
-                        score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
+                        score = -alphabeta(p, child_depth, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
                 if (!ply) root_score[root_index - 1] = score;
