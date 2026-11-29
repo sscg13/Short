@@ -193,13 +193,17 @@ static i16 rep_begin(i16 half, i16 current) {
     return first > floor ? first : floor;
 }
 static i16 rep_enter(Pos *p, i16 half, i16 ply) {
-    i16 current = g_sigs_n + rep_n, first = rep_begin(half, current);
-    i16 i, count = 0, previous = -1;
-    for (i = current - 2; i >= first; i -= 2) {
-        PCOUNT(c_rep_scan);
-        if (rep_at(i) == p->sig) {
-            if (i > current - ply || ++count == 2) return 1;
-            previous = i;
+    i16 previous = -1;
+    /* The closest position with the same side to move is two plies back. */
+    if (half >= 2) {
+        i16 current = g_sigs_n + rep_n, first = rep_begin(half, current);
+        i16 i, count = 0;
+        for (i = current - 2; i >= first; i -= 2) {
+            PCOUNT(c_rep_scan);
+            if (rep_at(i) == p->sig) {
+                if (i > current - ply || ++count == 2) return 1;
+                previous = i;
+            }
         }
     }
     rep_prev_path[rep_n] = previous;
