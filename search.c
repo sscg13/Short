@@ -881,7 +881,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        (artifacts/pv-lmr-2026-11-11/REPORT.md). A reduced search that beats
                        alpha is re-searched at full depth. */
                     i16 new_depth = depth - 1;
-                    if (move_count >= LMR_MOVES && ply != 0 &&
+                    /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
+                    if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
                         flags == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
