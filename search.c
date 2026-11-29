@@ -925,9 +925,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                                        [CMI(path_pc[ply - 2])] = m;
                     }
                     break;                            /* beta cutoff */
-                } else if (ply && score <= alpha0) {
-                    /* fail low: a quiet that failed to beat its window is penalized
-                       (symmetric depth^2), so it sorts behind unsearched quiets. */
+                } else if (ply && node_type != NODE_ALL && score <= alpha0) {
+                    /* A failed quiet at an expected all node tells us little
+                       about its ordering in a position with a possible cutoff. */
                     if (!stop_now && mfl(m) == 0 && u.cap == EMPTY)
                         qhist_update(p, m, -(i16)(depth * depth));
                 }
