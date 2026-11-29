@@ -659,6 +659,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     if (stop_now) return best;
     if (ply >= MAXPLY) return evaluate(p);       /* hard depth cap: never index past pv/killers/movebuf */
 
+    /* The earliest mate for us is after one move. The earliest loss is
+       checkmate on this ply. Cut off windows that cannot beat those bounds. */
+    if (alpha >= MATE - 1 - ply) return MATE - 1 - ply;
+    if (beta <= ply - MATE) return ply - MATE;
+
     /* Repetition check before quiescence so horizon positions are covered
        here instead of in qsearch; the draw floor is carried through the
        quiescence return below. */
