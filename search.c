@@ -957,6 +957,22 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     return best;
 }
 
+/* Start the failed side of the next window at the fail-soft bound, plus
+   slack for instability between retries. Clamp before adding on 16-bit. */
+static void widen_aspiration(Score score, Score *lo, Score *hi, i16 *delta) {
+    i16 d = *delta;
+    if (d > 4096) {
+        *lo = -INF;
+        *hi = INF;
+        return;
+    }
+    if (score <= *lo)
+        *lo = score <= -INF + d ? -INF : score - d;
+    else
+        *hi = score >= INF - d ? INF : score + d;
+    *delta = d * 2;
+}
+
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
@@ -983,15 +999,7 @@ void search_root(Pos *p, i16 maxdepth) {
             bm = pv_len[0] ? pv[0][0] : 0;
             if (!pv_len[0]) break;
             if (bsc > asp_lo && bsc < asp_hi) break;
-            if (bsc <= asp_lo) {
-                asp_lo -= delta;
-                if (asp_lo < -INF) asp_lo = -INF;
-            } else {
-                asp_hi += delta;
-                if (asp_hi > INF) asp_hi = INF;
-            }
-            if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-            else delta *= 2;
+            widen_aspiration(bsc, &asp_lo, &asp_hi, &delta);
         }
         prev = bestscore = bsc;
         bf = mfrom(bm); bt = mto(bm);
@@ -1100,15 +1108,7 @@ u16 think(Pos *p, i16 maxdepth) {
             if (stop_now) break;
             if (!pv_len[0]) break;
             if (bsc > asp_lo && bsc < asp_hi) break;
-            if (bsc <= asp_lo) {
-                asp_lo -= delta;
-                if (asp_lo < -INF) asp_lo = -INF;
-            } else {
-                asp_hi += delta;
-                if (asp_hi > INF) asp_hi = INF;
-            }
-            if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-            else delta *= 2;
+            widen_aspiration(bsc, &asp_lo, &asp_hi, &delta);
         }
         if (stop_now) break;
         prev = bsc;
@@ -1279,15 +1279,7 @@ int bench(int depth) {
                 bm = pv_len[0] ? pv[0][0] : 0;
                 if (!pv_len[0]) break;
                 if (bsc > asp_lo && bsc < asp_hi) break;
-                if (bsc <= asp_lo) {
-                    asp_lo -= delta;
-                    if (asp_lo < -INF) asp_lo = -INF;
-                } else {
-                    asp_hi += delta;
-                    if (asp_hi > INF) asp_hi = INF;
-                }
-                if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-                else delta *= 2;
+                widen_aspiration(bsc, &asp_lo, &asp_hi, &delta);
             }
             prev = bsc;
             pos_nodes += nodes_search;
@@ -1422,15 +1414,7 @@ int profile(int depth) {
                 bsc = alphabeta(&p, d, asp_lo, asp_hi, 0, g_half, NODE_PV);
                 if (!pv_len[0]) break;
                 if (bsc > asp_lo && bsc < asp_hi) break;
-                if (bsc <= asp_lo) {
-                    asp_lo -= delta;
-                    if (asp_lo < -INF) asp_lo = -INF;
-                } else {
-                    asp_hi += delta;
-                    if (asp_hi > INF) asp_hi = INF;
-                }
-                if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-                else delta *= 2;
+                widen_aspiration(bsc, &asp_lo, &asp_hi, &delta);
             }
             prev = bsc;
             pos_nodes += nodes_search;
