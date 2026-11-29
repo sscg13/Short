@@ -275,8 +275,8 @@ void search_clear_ordering(void) {
 }
 
 /* bonus/penalty for a quiet move's history slot, clamped to +-QH_MAX */
-static void qhist_update(Pos *p, u16 m, i16 delta) {
-    i16 *h = &qhist[p->side][TY(p->board[mfrom(m)]) - 1][(m >> 6) & 0x3F];
+static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
+    i16 *h = &qhist[side][TY(pc) - 1][(m >> 6) & 0x3F];
     i16 v = *h + delta;
     if (v >  QH_MAX) v =  QH_MAX;
     if (v < -QH_MAX) v = -QH_MAX;
@@ -916,7 +916,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(p, m, dd);
+                        qhist_update(us, pc, m, dd);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -930,7 +930,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && mfl(m) == 0 && u.cap == EMPTY)
-                        qhist_update(p, m, -(i16)(depth * depth));
+                        qhist_update(us, pc, m, -(i16)(depth * depth));
                 }
             } else {
                 undo_move(p, m, &u);
