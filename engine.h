@@ -307,7 +307,7 @@ void search_clear_ordering(void);  /* clear killers and quiet history on game/po
    fast near data - and at 72% DGROUP there is room. Values are bonus/penalty
    sums clamped to +-QH_MAX; the -32000 selection sentinel in next_move stays
    strictly below any stored value so no valid quiet is ever skipped. */
-#define QH_MAX 30000
+#define QH_MAX 512
 extern i16 qhist[2][6][64];
 #define CM_BONUS (QH_MAX + 2)     /* ranks the counter move first among quiets */
 #define FM_BONUS (QH_MAX + 1)     /* and the follow-up move second */
