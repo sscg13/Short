@@ -156,6 +156,8 @@ static int search_state_selftest(void) {
                  "TT ages a stale collision and discards its static eval");
         tt_clear();
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        st_check(tt_move_hint(&p) == remembered && !tt_move_hint(&original),
+                 "TT ordering hints require a full-key match");
         tt_store(&p, replacement, 8, 20, TT_UPPER, 0, 0, 0);
         st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
                  hit.depth == 8 && hit.score == 20 && hit.flag == TT_UPPER,

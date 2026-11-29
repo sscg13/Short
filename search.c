@@ -555,8 +555,13 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         if (stand > alpha) alpha = stand;
     }
 
-    if (in_check) mgen_init(p, &mg, ply, 0, 0, 0, 0, 0);  /* all legal evasions */
-    else          mgen_init_q(p, &mg, ply);          /* captures only, MVV-LVA */
+    if (in_check) {
+        /* The main search may already have found an evasion at the horizon. */
+        u16 ttm = ply && qd == MAX_QDEPTH ? tt_move_hint(p) : 0;
+        mgen_init(p, &mg, ply, 0, 0, ttm, 0, 0);
+    } else {
+        mgen_init_q(p, &mg, ply);                    /* captures only, MVV-LVA */
+    }
 
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;

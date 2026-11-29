@@ -399,6 +399,7 @@ typedef struct {
 void tt_clear(void);                                    /* empty the table */
 void tt_new_search(void);                               /* advance the game-search generation */
 i16 tt_probe(Pos *p, i16 ply, TTData *data);             /* 1 = hit */
+u16 tt_move_hint(Pos *p);                               /* move from a full-key hit */
 void tt_store_eval(Pos *p, u16 slot, Score eval);
 void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid);

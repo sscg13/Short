@@ -151,6 +151,13 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
     return 0;
 }
 
+/* An ordering hint needs only the move and leaves the entry's age intact. */
+u16 tt_move_hint(Pos *p) {
+    TTEnt *e = &tt_table[TT_INDEX(p)];
+    PCOUNT(c_tt_probe);
+    return e->info && e->key == p->sig ? e->move : 0;
+}
+
 /* Reuse the probed slot. A same-key write fills only eval, preserving every
    search-result field. On a collision, an eval-only write may replace an
    empty/eval-only entry but must not evict a searched entry. */
