@@ -13,8 +13,7 @@ static void tm_check(i16 ok, const char *name) {
 
 static void tm_prepare(Pos *p, const char *fen) {
     parse_fen(p, fen);
-    memset(killers, 0, sizeof killers);
-    memset(qhist, 0, sizeof qhist);
+    search_clear_ordering();
     tt_clear();
     g_sigs_n = 0;
     stop_now = 0;
@@ -110,20 +109,26 @@ int time_selftest(void) {
         }
     }
 
-    /* A target reached inside a failed aspiration pass must not publish a
-       partial depth. Exercise all bench positions against a full depth 2. */
+    /* The soft target is reached at depth 2. A changed best move earns one
+       more complete depth, including any aspiration retries. */
     for (i = 0; i < BENCH_N; ++i) {
+        i16 expected_depth = 2;
         tm_prepare(&p, bench_fens[i]);
-        think(&p, 1);
+        first = think(&p, 1);
         first_nodes = vtotal_nodes;
         tm_prepare(&p, bench_fens[i]);
         full = think(&p, 2);
+        if (first && full && first != full) {
+            expected_depth = 3;
+            tm_prepare(&p, bench_fens[i]);
+            full = think(&p, expected_depth);
+        }
         tm_prepare(&p, bench_fens[i]);
         soft_deadline = (clock_t)(first_nodes + 1);
         deadline = (clock_t)10000000L;
         m = think(&p, 4);
-        tm_check(time_test_depth == 2 && m == full && !stop_now,
-                 "soft target preserves full depth and aspiration retries");
+        tm_check(time_test_depth == expected_depth && m == full && !stop_now,
+                 "soft target allows one extra depth after a best-move change");
     }
 
 #ifdef VCLOCK
