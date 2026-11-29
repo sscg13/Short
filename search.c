@@ -802,7 +802,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
-            i16 us, pc, is_cap, child_half, legal_move = 0;
+            i16 us, pc, child_half, legal_move = 0;
             u16 flags;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
@@ -863,8 +863,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 i16 history_depth = depth;
                 legal = 1;
                 move_count++;
-                is_cap = (u.cap != EMPTY) || (flags == ((u16)MF_EP << 12));
-                child_half = (TY(pc) == 1 || is_cap) ? 0 : half + 1;
+                /* En passant already resets the clock as a pawn move. */
+                child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (first) {
                     /* First move: keep PV, or alternate cut/all. */
                     first = 0;
