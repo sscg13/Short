@@ -259,7 +259,9 @@ i16 qhist[2][6][64];   /* quiet-history: side, piece-type-1, to-square-compact *
 
 /* counter/follow-up ordering: the quiet reply that last cut off a move.
    `counter_move` is keyed by the opponent's last move, `follow_move` by our own
-   move two plies back. path_move/path_pc hold the move that led to each ply of
+   move two plies back. Quiet follow-up moves use their spare high nibble
+   to store the low four bits of that earlier move's source square.
+   path_move/path_pc hold the move that led to each ply of
    the current search path, which is how a node finds both slots. */
 u16 counter_move[64][12];
 u16 follow_move[64][12];
@@ -784,9 +786,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     if (ply) {
         u16 pm  = path_move[ply - 1];            /* the move that led here */
         u16 pm2 = (ply >= 2) ? path_move[ply - 2] : 0;   /* our move before it */
+        u16 fm = 0;
+        if (pm2) {
+            fm = follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])];
+            fm = (fm >> 12) == (pm2 & 0x0FU) ? fm & 0x0FFFU : 0;
+        }
         mgen_init(p, &mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
-                  pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
+                  fm);
     }
 
     {
@@ -935,7 +942,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                                         [CMI(path_pc[ply - 1])] = m;
                         if (ply >= 2 && path_move[ply - 2])
                             follow_move[(path_move[ply - 2] >> 6) & 0x3F]
-                                       [CMI(path_pc[ply - 2])] = m;
+                                       [CMI(path_pc[ply - 2])] =
+                                m | ((path_move[ply - 2] & 0x0FU) << 12);
                     }
                     break;                            /* beta cutoff */
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
