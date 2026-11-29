@@ -167,6 +167,29 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        tt_store(&p, remembered, 8, 40, TT_EXACT, 0, 12, 1);
+        tt_store(&p, replacement, 8, 45, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
+                 hit.depth == 8 && hit.score == 40 && hit.flag == TT_EXACT,
+                 "TT equal-depth fail-low preserves the same-key exact result");
+        tt_store(&p, replacement, 9, 45, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.score == 40 &&
+                 hit.flag == TT_EXACT, "TT compatible fail-low one ply deeper preserves exact");
+        tt_store(&p, replacement, 9, 35, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
+                 hit.depth == 9 && hit.score == 35 && hit.flag == TT_UPPER,
+                 "TT conflicting fail-low replaces the exact score and keeps the move");
+        tt_store(&p, remembered, 9, 40, TT_EXACT, 0, 12, 1);
+        tt_store(&p, replacement, 11, 45, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 11 && hit.score == 45 &&
+                 hit.flag == TT_UPPER, "TT fail-low two plies deeper replaces exact");
+        tt_clear();
+        tt_store(&p, remembered, 9, 40, TT_EXACT, 0, 12, 1);
+        tt_store(&original, replacement, 9, 25, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == replacement &&
+                 hit.depth == 9 && hit.score == 25 && hit.flag == TT_UPPER,
+                 "TT equal-depth collision replaces an unrelated exact result");
+        tt_clear();
     }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);
