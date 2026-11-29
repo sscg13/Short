@@ -785,6 +785,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
     {
         i16 first = 1;                     /* PVS: first legal move gets the full window */
+        i16 prune_late = !in_check && node_type != NODE_PV &&
+                         depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
+        i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
@@ -794,45 +797,41 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
             if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip
                                                                   (the TT move's only validity test) */
-            /* Check late quiets before doing the full make or SEE. At depth
-               one, a large static deficit lets us start after two legal moves.
-               The board probe still preserves checks and move legality. */
-            if (!first && depth <= LMP_DEPTH && node_type != NODE_PV &&
-                !in_check && mfl(m) == 0 &&
-                p->board[mto(m)] == EMPTY &&
-                (move_count >= lmp_moves[depth] ||
-                 (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180)) &&
-                best > -MATE + MAXPLY && beta < MATE - MAXPLY) {
-                i16 probe = pruning_probe(p, m, pc, EMPTY);
-                PCOUNT(c_lmp_probe);
-                if (probe <= 0) {
-                    if (probe == 0) {
-                        move_count++;
-                        PCOUNT(c_lmp);
-                    }
-                    continue;
-                }
-                legal_move = 1;
-            } else if (!first && depth <= PVS_SEE_DEPTH &&
-                       !in_check && node_type != NODE_PV && best > -MATE + MAXPLY &&
-                       beta < MATE - MAXPLY && mfl(m) == 0 && TY(pc) != 6) {
+            /* Late-move pruning takes precedence over SEE at its eligible
+               depths. The depth-one deficit can lower the move threshold. */
+            if (prune_late && !first && best > -MATE + MAXPLY && mfl(m) == 0) {
                 i16 captured = p->board[mto(m)];
-#ifdef SEE_TEST
-                ++st_pvs_tries;
-#endif
-                if (!see_ge(p, m, pvs_see_threshold[captured != EMPTY][depth])) {
-                    i16 probe = pruning_probe(p, m, pc, captured);
-                    PCOUNT(c_see_probe);
+                if (captured == EMPTY && lmp_after &&
+                    (move_count >= lmp_after ||
+                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
+                    i16 probe = pruning_probe(p, m, pc, EMPTY);
+                    PCOUNT(c_lmp_probe);
                     if (probe <= 0) {
-#ifdef SEE_TEST
-                        if (probe == 0) ++st_pvs_prunes;
-#endif
+                        if (probe == 0) {
+                            move_count++;
+                            PCOUNT(c_lmp);
+                        }
                         continue;
                     }
-#ifdef SEE_TEST
-                    ++st_pvs_checks_kept;
-#endif
                     legal_move = 1;
+                } else if (TY(pc) != 6) {
+#ifdef SEE_TEST
+                    ++st_pvs_tries;
+#endif
+                    if (!see_ge(p, m, pvs_see_threshold[captured != EMPTY][depth])) {
+                        i16 probe = pruning_probe(p, m, pc, captured);
+                        PCOUNT(c_see_probe);
+                        if (probe <= 0) {
+#ifdef SEE_TEST
+                            if (probe == 0) ++st_pvs_prunes;
+#endif
+                            continue;
+                        }
+#ifdef SEE_TEST
+                        ++st_pvs_checks_kept;
+#endif
+                        legal_move = 1;
+                    }
                 }
             }
             path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
