@@ -131,6 +131,8 @@ static int search_state_selftest(void) {
     }
     {
         TTData hit;
+        u16 remembered = MK(0x30, 0x20, 0, 0);
+        u16 replacement = MK(0x31, 0x21, 0, 0);
         /* The index mask discards these distinct high bits of the key. */
         p.sig = 0x1000;
         original.sig = 0x2000;
@@ -152,6 +154,18 @@ static int search_state_selftest(void) {
         tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
         st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
                  "TT ages a stale collision and discards its static eval");
+        tt_clear();
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 8, 20, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
+                 hit.depth == 8 && hit.score == 20 && hit.flag == TT_UPPER,
+                 "TT fail-low preserves the same-key move and updates the bound");
+        tt_store(&original, replacement, 9, 10, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == replacement,
+                 "TT fail-low on a colliding key stores its own move");
+        tt_store(&original, remembered, 9, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
+                 "TT lower bound replaces the same-key move");
         tt_clear();
     }
     nnue_active = 0;

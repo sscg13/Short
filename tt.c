@@ -191,8 +191,11 @@ void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
         eval = e->eval;
         eval_valid = 1;
     }
+    /* A fail-low supplies a bound, but no move that improved alpha.
+       Keep an existing move for this position as the ordering hint. */
+    if (flag != TT_UPPER || e->key != p->sig || !e->move)
+        e->move = move;
     e->key = p->sig;
-    e->move = move;
     e->score = score;
     e->eval = eval;
     e->info = TT_INFO(depth, flag);
