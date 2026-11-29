@@ -941,8 +941,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
-                    if (!stop_now && flags == 0 && u.cap == EMPTY)
-                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
+                    if (!stop_now && flags == 0 && u.cap == EMPTY) {
+                        i16 penalty = history_depth * history_depth;
+                        /* A near miss gives weaker ordering evidence. */
+                        if (score >= alpha0 - 16)
+                            penalty = (penalty + 1) >> 1;
+                        qhist_update(us, pc, m, -penalty);
+                    }
                 }
             } else {
                 undo_move(p, m, &u);
