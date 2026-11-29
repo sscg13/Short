@@ -503,7 +503,7 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26525
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21528,  /* 80286 */
+    21525,  /* 80286 */
     69447,  /* 8088 */
     60155,  /* 8086 */
     34207,  /* 80186 */

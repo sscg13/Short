@@ -894,9 +894,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
-                        if (score > alpha)
+                        /* In-window improvements go straight to the full-window
+                           retry below. A possible cutoff keeps the scout window. */
+                        if (score >= beta)
                             score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
-                        else
+                        else if (score <= alpha)
                             history_depth = new_depth + 1;
                     } else
                         score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
