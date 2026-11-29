@@ -928,9 +928,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                                        [CMI(path_pc[ply - 2])] = m;
                     }
                     break;                            /* beta cutoff */
-                } else if (ply && node_type != NODE_ALL && score <= alpha0) {
-                    /* A failed quiet at an expected all node tells us little
-                       about its ordering in a position with a possible cutoff. */
+                } else if (ply && node_type == NODE_CUT && score <= alpha0) {
+                    /* At an expected cut node, a failed quiet missed the
+                       cutoff that move ordering was trying to find. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
                         qhist_update(us, pc, m, -(i16)(depth * depth));
                 }
