@@ -566,9 +566,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         pc = p->board[mfrom(m)];
         if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip */
 #ifndef NO_SEE_PRUNING
-        /* Keep every check evasion and special move. Ordinary captures whose
-           least-attacker exchange loses material do not enter qsearch. */
-        if (!in_check && !see_ge(p, m, 0)) continue;
+        /* A checking capture can force a reply that SEE does not model.
+           Try it at the first qsearch ply and keep the SEE gate deeper. */
+        if (!in_check && !see_ge(p, m, 0)) {
+            if (qd != MAX_QDEPTH || pruning_probe(p, m, pc, p->board[mto(m)]) != 1)
+                continue;
+        }
 #endif
         do_make(p, m, &u);
         us = p->side ^ 1;
