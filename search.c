@@ -945,8 +945,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     break;                            /* beta cutoff */
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
                     /* A failed quiet at an expected all node tells us little
-                       about its ordering in a position with a possible cutoff. */
-                    if (!stop_now && flags == 0 && u.cap == EMPTY)
+                       about its ordering in a position with a possible cutoff.
+                       A speculative pass can also make a useful quiet fail. */
+                    if (!stop_now && flags == 0 && u.cap == EMPTY && rep_game)
                         qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
                 }
             } else {
