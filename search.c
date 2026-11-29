@@ -358,7 +358,9 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    Gates mirror LMR (ordinary quiet only, non-PV, not in check) plus two:
      - a quiet that gives check is never pruned. The probe tests attacks
        with the piece temporarily moved on the board;
-     - mate-score windows are left alone (the SEE gate's guard), so a node that
+    - a pawn push to the seventh rank reaches SEE, where a safe push can
+      earn a search for its promotion threat;
+    - mate-score windows are left alone (the SEE gate's guard), so a node that
        has already resolved to a mate score is never cut short.
    lmp_moves[d] is the number of legal moves searched at node depth d before
    the tail is pruned; 0 disables the gate at that depth. A pruned move still
@@ -816,7 +818,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 i16 captured = p->board[mto(m)];
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
-                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
+                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180)) &&
+                    !(TY(pc) == 1 && (mto(m) & 0x70) == (p->side ? 0x10 : 0x60))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
                     if (probe <= 0) {
