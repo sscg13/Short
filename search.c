@@ -730,9 +730,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* reverse futility pruning. Skipped while in check (the eval is
            unreliable with the king exposed), at PV nodes (their score becomes a
            true bound). Horizon nodes have already entered qsearch above.
-           On a hit, pop this node's rep-path entry (pushed above) before
-           returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+           An exact or upper TT bound from one or two plies shallower can
+           contradict the static cutoff. On a hit, pop this node's rep-path
+           entry (pushed above) before returning. */
+        if (eval - depth * RFP_MARGIN >= beta &&
+            !(ttm && tt.depth < depth && tt.depth >= depth - 2 && tt.score < beta &&
+              (tt.flag == TT_UPPER || tt.flag == TT_EXACT) &&
+              rep_prev_path[rep_n - 1] == -1)) {
             rep_n--;
             return (Score)(((i32)eval + (i32)beta) / 2);
         }

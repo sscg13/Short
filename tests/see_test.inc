@@ -281,6 +281,21 @@ int see_selftest(void) {
     rep_reset(); tt_clear(); st_pvs_tries = 0;
     if (alphabeta(&p,1,1500,1501,1,0,NODE_CUT) != -(MATE - 1) || st_pvs_tries || rep_n ||
         memcmp(&p,&before,sizeof p)) ++fails;
+    /* An upper or exact search result can veto RFP at the next two depths.
+       Pawn-only material keeps a null probe from hiding the distinction. */
+    parse_fen(&p,"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); before = p;
+    {
+        i16 d, flag;
+        for (d = 2; d <= 4; d++) for (flag = TT_EXACT; flag <= TT_UPPER; flag++) {
+            i16 should_search = d <= 3 && flag != TT_LOWER;
+            rep_reset(); tt_clear(); nodes_search = 0;
+            tt_store(&p,MK(0x24,0x14,0,0),1,0,flag,1,1600,1);
+            alphabeta(&p,d,100,101,1,0,NODE_CUT);
+            if ((nodes_search > 1) != should_search || rep_n || memcmp(&p,&before,sizeof p)) {
+                printf("RFP TT guard failed depth=%d flag=%d\n",d,flag); ++fails;
+            }
+        }
+    }
     /* Full make covers pins, discovered checks, direct pawn and knight checks,
        and ordinary moves with castling and EP state to restore. */
     {
