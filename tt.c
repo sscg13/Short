@@ -11,8 +11,9 @@
    MEMORY.md / OPTIMIZATION.md).
 
    Entry (16 bytes on both builds):
-     key(8) | move(2) | score(2) | eval(2) | info(1) | eval_valid(1)
+     key(8) | move(2) | score(2) | eval(2) | info(1) | stamp(1)
    info = depth (6 bits, 0..63) | flag (2 bits: EXACT/LOWER/UPPER/NONE).
+   stamp = 7-bit search generation | low bit for static eval validity.
    NONE/depth 0 is an eval-only entry, never a search bound. The static eval
    is saved as soon as main search computes it, before pruning can return.
 
@@ -20,8 +21,8 @@
    includes side/castle/ep, so a key match means the same position - the stored
    move is therefore pseudo-legal without a separate validation pass.
 
-   Replacement keeps the deeper entry. The table is cleared per bench position
-   and per game (xboard new/setboard), so no age bits are needed.
+   Replacement favors deeper entries and gives results from the current
+   search priority over stale collisions of similar depth.
 
    Determinism: the probe/store logic is plain C, identical on gcc and the
    16-bit target, so node counts stay byte-identical across builds. The TT
@@ -32,6 +33,8 @@
 
 #define TT_ENTRIES   4096          /* 65536 / 16 */
 #define TT_MASK      (TT_ENTRIES - 1)
+#define TT_EVAL_VALID 1
+#define TT_GENERATION_MASK 0xFE
 
 typedef struct {
     Sig key;               /* full position signature */
@@ -39,9 +42,10 @@ typedef struct {
     Score score;           /* score with bound; mate values node-relative */
     Score eval;            /* raw side-to-move static eval, no mate conversion */
     u8 info;               /* depth (0..63) | flag << 6 */
-    u8 eval_valid;          /* zero is a valid score, so validity is explicit */
+    u8 stamp;               /* generation << 1 | eval valid */
 } TTEnt;
 typedef char tt_entry_size_must_be_16[(sizeof(TTEnt) == 16) ? 1 : -1];
+static u8 tt_generation;
 
 #if defined(__WATCOMC__) && !defined(__386__)
 static TTEnt _far tt_table[TT_ENTRIES];   /* one 64 KB far segment */
@@ -95,14 +99,19 @@ static Score tt_score_from_node(Score s, i16 ply) { /* node-rel -> root-rel */
 /* empty the table (bench positions, xboard new/setboard) */
 void tt_clear(void) {
     i16 i;
+    tt_generation = 0;
     for (i = 0; i < TT_ENTRIES; i++) {
         tt_table[i].key = 0;
         tt_table[i].info = 0;
         tt_table[i].move = 0;
         tt_table[i].score = 0;
         tt_table[i].eval = 0;
-        tt_table[i].eval_valid = 0;
+        tt_table[i].stamp = 0;
     }
+}
+
+void tt_new_search(void) {
+    tt_generation = (u8)(tt_generation + 2);
 }
 
 /* probe: 1 on a hit. Fills the stored move/score/flag/depth/eval. The stored
@@ -124,7 +133,8 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
         data->flag = TT_FLAG(e->info);
         data->depth = TT_DEPTH(e->info);
         data->eval = e->eval;
-        data->eval_valid = e->eval_valid;
+        data->eval_valid = e->stamp & TT_EVAL_VALID;
+        e->stamp = (u8)(tt_generation | data->eval_valid);
         return 1;
     }
     return 0;
@@ -145,24 +155,28 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
         e->info = TT_INFO(0, TT_NONE);
     }
     e->eval = eval;
-    e->eval_valid = 1;
+    e->stamp = tt_generation | TT_EVAL_VALID;
 }
 
-/* store the node result. Replaces the slot iff the new depth is >= the stored
-   one (equal depth replaces so an EXACT/bound update wins). Mate scores are
-   converted from the search's root-relative to the node-relative encoding. */
+/* Preserve depth for the same position and for recent collisions. Age a
+   prior-turn collision by two plies, up to four for older entries. */
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid) {
     TTEnt *e = &tt_table[tt_index(p->sig)];
 
     PCOUNT(c_tt_store);
 
-    if (depth < TT_DEPTH(e->info)) return;         /* keep the deeper entry */
+    if (depth < TT_DEPTH(e->info)) {
+        u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
+        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
+            e->key == p->sig)
+            return;
+    }
     /* Game and benchmark root depth limits fit the 6-bit field. */
     score = tt_score_to_node(score, ply);
     /* A node that did not need eval can retain a same-position cached value.
        Never carry an eval over from a different position sharing this slot. */
-    if (!eval_valid && e->key == p->sig && e->eval_valid) {
+    if (!eval_valid && e->key == p->sig && (e->stamp & TT_EVAL_VALID)) {
         eval = e->eval;
         eval_valid = 1;
     }
@@ -171,5 +185,5 @@ void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
     e->score = score;
     e->eval = eval;
     e->info = TT_INFO(depth, flag);
-    e->eval_valid = (u8)eval_valid;
+    e->stamp = (u8)(tt_generation | eval_valid);
 }

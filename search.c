@@ -1053,6 +1053,7 @@ u16 think(Pos *p, i16 maxdepth) {
     time_test_depth = 0;
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
+    tt_new_search();
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }

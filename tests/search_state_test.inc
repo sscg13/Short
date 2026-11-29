@@ -129,6 +129,31 @@ static int search_state_selftest(void) {
         }
         st_check(n == 4, "picker keeps all four promotions");
     }
+    {
+        TTData hit;
+        /* The index mask discards these distinct high bits of the key. */
+        p.sig = 0x1000;
+        original.sig = 0x2000;
+        tt_clear();
+        tt_store(&p, 0, 8, 70, TT_EXACT, 0, 42, 1);
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval_valid &&
+                 hit.eval == 42, "TT preserves deeper recent collision");
+        tt_new_search();
+        st_check(!tt_probe(&original, 0, &hit), "TT collision misses");
+        tt_store_eval(&original, hit.slot, 12);
+        tt_store(&p, 0, 7, 30, TT_LOWER, 0, 0, 0);
+        tt_store(&original, 0, 5, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval == 42,
+                 "TT preserves searched result and refreshes its generation");
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&original, 0, &hit), "TT protects a recently probed result");
+        tt_new_search();
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
+                 "TT ages a stale collision and discards its static eval");
+        tt_clear();
+    }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);
     return st_fails != 0;
