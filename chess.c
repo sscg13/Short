@@ -913,6 +913,7 @@ again:
 
     case MG_QUIETS:
         if (g->idx == 0) {
+            i16 enemy_king = p->ks[p->side ^ 1];
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
@@ -925,15 +926,19 @@ again:
 #endif
             for (i = 0; i < g->n; i++) {
                 u16 q = g->list[i];
+                i16 kind = TY(p->board[mfrom(q)]);
                 i16 s;
                 PCOUNT(c_nm_qscan);
-                s = (*history)[TY(p->board[mfrom(q)]) - 1][(q >> 6) & 0x3F];
+                s = (*history)[kind - 1][(q >> 6) & 0x3F];
                 /* the replies that refuted the opponent's last move and our own
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
+                else if (!s && kind == 2 &&
+                         (king_line[(u8)(mto(q) - enemy_king)] & KING_KNIGHT))
+                    s = 1;
                 qscore[i] = s;
             }
             sort_quiets(g->list, qscore, g->n);
