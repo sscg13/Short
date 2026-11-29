@@ -755,7 +755,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
         if (depth >= NMP_DEPTH) {
-            if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
+            /* A null subtree has already given up a move. Its repetition
+               boundary stays in force through every legal reply below it. */
+            if (eval >= beta + NMP_MARGIN && rep_game && has_np_material(p)) {
                 i16 R = NMP_RED + depth / 6;
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
                 Score sc;
