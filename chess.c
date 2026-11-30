@@ -767,7 +767,7 @@ static void king_line_build(void) {
 static i16 quiet_killer_ok(Pos *p, u16 m) {
     i16 from = mfrom(m), to = mto(m);
     i16 piece = p->board[from];
-    i16 pt, i, d, diff;
+    i16 pt;
 
     if (!piece) return 0;
     if (CO(piece) != (p->side ? 8 : 0)) return 0;   /* must be our piece */
@@ -784,29 +784,19 @@ static i16 quiet_killer_ok(Pos *p, u16 m) {
                    ((piece == WP) ? ((from >> 4) == 1) : ((from >> 4) == 6));
         return 0;
     }
-    if (pt == 2) {
-        for (i = 0; i < 8; i++)
-            if (to == from + kn[i]) return 1;
-        return 0;
-    }
-    if (pt == 6) {
-        for (i = 0; i < 8; i++)
-            if (to == from + ki[i]) return 1;
-        return 0;
-    }
+    if (pt == 2) return (king_line[(u8)(to - from)] & KING_KNIGHT) != 0;
+    if (pt == 6) return (king_line[(u8)(to - from)] & KING_ADJACENT) != 0;
     if (pt == 3 || pt == 4 || pt == 5) {
-        const i16 *dirs;
-        i16 ndir;
-        if (pt == 3)      { dirs = bb; ndir = 4; }
-        else if (pt == 4) { dirs = rb; ndir = 4; }
-        else              { dirs = qd; ndir = 8; }
-        for (i = 0; i < ndir; i++) {
-            d = dirs[i];
-            for (diff = from + d; (diff & 0x88) == 0; diff += d) {
-                if (diff == to) return 1;
-                if (p->board[diff]) break;          /* blocked before reaching to */
-            }
-        }
+        i16 file_delta, step, square;
+        i16 mask = pt == 3 ? KING_DIAGONAL : pt == 4 ? KING_STRAIGHT : KING_RAY;
+        if (!(king_line[(u8)(to - from)] & mask)) return 0;
+        /* The destination is aligned and empty. Walk the one matching ray. */
+        file_delta = (to & 7) - (from & 7);
+        step = (to - from == file_delta) ? 0 : (to > from ? 16 : -16);
+        if (file_delta) step += file_delta > 0 ? 1 : -1;
+        for (square = from + step; square != to; square += step)
+            if (p->board[square]) return 0;
+        return 1;
     }
     return 0;
 }

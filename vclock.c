@@ -347,11 +347,13 @@ static const SeeCost see_cost[4] = {
    operations per node vary with the tree shape.
    See artifacts/vclock-ordering-2026-11-09/REPORT.md. */
 typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
+/* The 2026-11-30 geometry lookup lowers killer validation by
+   46/494/62/84 cycles per call on the depth-4 search. */
 static const OrdCost ord_cost[4] = {
-    {  274,    95,   81,    124,    607,  296 }, /* 80286 */
-    {  899,   313,  267,    408,   1996,  974 }, /* 8088 */
-    {  787,   274,  234,    357,   1747,  853 }, /* 8086 */
-    {  434,   151,  129,    197,    963,  470 }, /* 80186 */
+    {  274,    95,   81,    124,    561,  296 }, /* 80286 */
+    {  899,   313,  267,    408,   1502,  974 }, /* 8088 */
+    {  787,   274,  234,    357,   1685,  853 }, /* 8086 */
+    {  434,   151,  129,    197,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -533,10 +535,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   27896
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21205,  /* 80286 */
-    68385,  /* 8088 */
-    59240,  /* 8086 */
-    33657,  /* 80186 */
+    21203,  /* 80286 */
+    68362,  /* 8088 */
+    59237,  /* 8086 */
+    33653,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
