@@ -571,9 +571,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         from = mfrom(m);
         pt = TY(p->board[from]);
 #ifndef NO_SEE_PRUNING
-        /* Keep every check evasion and special move. Ordinary captures whose
-           least-attacker exchange loses material do not enter qsearch. */
-        if (!in_check && !see_ge(p, m, 0)) continue;
+        /* SEE already passes specials and king moves. For other movers,
+           pawn through queen types are ordered by material value. */
+        if (!in_check && pt != 6 && mfl(m) == 0) {
+            i16 victim = TY(p->board[mto(m)]);
+            if ((victim < pt || victim >= 6) && !see_ge(p, m, 0)) continue;
+        }
 #endif
         do_make(p, m, &u);
         us = p->side ^ 1;
