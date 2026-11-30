@@ -166,6 +166,7 @@ static int search_state_selftest(void) {
     }
     {
         TTData hit;
+        i16 generation;
         u16 remembered = MK(0x30, 0x20, 0, 0);
         u16 replacement = MK(0x31, 0x21, 0, 0);
         /* The index mask discards these distinct high bits of the key. */
@@ -189,6 +190,17 @@ static int search_state_selftest(void) {
         tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
         st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
                  "TT ages a stale collision and discards its static eval");
+        tt_clear();
+        tt_store(&p, remembered, 12, 70, TT_EXACT, 0, 42, 1);
+        for (generation = 0; generation < 3; generation++) tt_new_search();
+        tt_store(&original, replacement, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&original, 0, &hit), "TT retains six plies across three searches");
+        tt_new_search();
+        tt_store(&original, replacement, 5, 30, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&original, 0, &hit), "TT retains seven plies across four searches");
+        tt_store(&original, replacement, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
+                 "TT replaces a six-ply-deeper collision after four searches");
         tt_clear();
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
         tt_store(&p, replacement, 8, 20, TT_UPPER, 0, 0, 0);

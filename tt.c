@@ -169,8 +169,9 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
     e->stamp = tt_generation | TT_EVAL_VALID;
 }
 
-/* Preserve depth for the same position and for recent collisions. Age a
-   prior-turn collision by two plies, up to four for older entries. */
+/* Preserve depth for the same position and for recent collisions. Give
+   two plies of replacement relief after one search, four after two or
+   three, and six after four or more. */
 void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid) {
     TTEnt *e = &tt_table[slot];
@@ -179,8 +180,10 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
 
     if (depth < TT_DEPTH(e->info)) {
         u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
-        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
-            e->key == p->sig)
+        i16 relief;
+        if (!age) return;
+        relief = age == 2 ? 2 : age >= 8 ? 6 : 4;
+        if (depth + relief < TT_DEPTH(e->info) || e->key == p->sig)
             return;
     }
     /* Game and benchmark root depth limits fit the 6-bit field. */
