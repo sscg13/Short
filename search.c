@@ -620,7 +620,13 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         if (score > best) best = score;      /* fail-soft: track the best move */
         if (score > alpha) {
             alpha = score;
-            if (alpha >= beta) break;         /* beta cutoff */
+            if (alpha >= beta) {
+                /* A quiet evasion that settles the node earns the
+                   smallest quiet-history bonus. */
+                if (in_check && qd > 1 && !stop_now && u.cap == EMPTY && mfl(m) == 0)
+                    qhist_update(us, p->board[from], m, 1);
+                break;
+            }
         }
     }
 
