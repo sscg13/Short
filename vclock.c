@@ -72,7 +72,7 @@ i32 vtotal_nodes = 0;       /* nodes searched so far in the current move */
 
 /* Conservative allocation shared by the real and virtual clocks. Stop
    after a complete depth at half the normal slice; the hard limit is 1.75x
-   that slice. This banks time rather than routinely overspending the average.
+   that slice, rising to 2x in the last six moves before a refill.
    The last move before a refill can use the bank minus output reserve.
    Increment arrives afterwards, so it cannot raise the current bank cap. */
 void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
@@ -91,7 +91,7 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     if (moves_left == 1) {
         *soft_ms = *hard_ms = available;
     } else {
-        i32 extra = target / 2 + target / 4;
+        i32 extra = moves_left <= 6 ? target : target / 2 + target / 4;
         *soft_ms = target / 2;
         if (*soft_ms < 1) *soft_ms = 1;
         *hard_ms = target > available - extra ? available : target + extra;

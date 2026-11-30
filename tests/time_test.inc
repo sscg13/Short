@@ -32,6 +32,12 @@ int time_selftest(void) {
     time_test_fake_clock = 1;
     time_limits_ms(7200000L, 40, 0, &soft, &hard);
     tm_check(soft == 90000L && hard == 315000L, "2h/40 allocation");
+    time_limits_ms(1260000L, 7, 0, &soft, &hard);
+    tm_check(soft == 90000L && hard == 315000L, "seven moves left uses normal hard cap");
+    time_limits_ms(1080000L, 6, 0, &soft, &hard);
+    tm_check(soft == 90000L && hard == 360000L, "six moves left permits a higher hard cap");
+    time_limits_ms(1000, 6, 2000, &soft, &hard);
+    tm_check(soft == 485 && hard == 970, "higher hard cap stays within the bank");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
     time_limits_ms(1000, 40, 2000, &soft, &hard);
