@@ -700,8 +700,9 @@ i16 gen_moves(Pos *p, u16 *list) {
 #define MG_TT      0   /* transposition-table move (empty for now) */
 #define MG_CAPS    1   /* captures/promotions, MVV-LVA selection */
 #define MG_KILLERS 2   /* two quiet killers */
-#define MG_QUIETS  3   /* remaining quiets (as generated) */
-#define MG_DONE    4
+#define MG_LATE_CAPS 3 /* SEE-losing captures deferred behind killers */
+#define MG_QUIETS  4   /* remaining quiets (as generated) */
+#define MG_DONE    5
 
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
@@ -822,6 +823,7 @@ void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm
     g->cm = cm;
     g->fm = fm;
     g->caps_only = 0;
+    g->defer_losing = 0;
 }
 
 /* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
@@ -835,6 +837,7 @@ void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     g->cm = 0;
     g->fm = 0;
     g->caps_only = !in_check;
+    g->defer_losing = 0;
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -877,10 +880,10 @@ again:
         goto again;
 
     case MG_CAPS:
-        if (g->idx == 0) g->n = gen_caps(p, g->list);
-        while (g->idx < g->n) {
+        if (g->idx == 0) g->capture_end = g->n = gen_caps(p, g->list);
+        while (g->idx < g->capture_end) {
             best = -1; bscore = -32000;
-            for (i = g->idx; i < g->n; i++) {
+            for (i = g->idx; i < g->capture_end; i++) {
                 u16 mv = g->list[i];
                 i16 s;
                 if (mv == g->ttm) continue;               /* already tried */
@@ -889,7 +892,20 @@ again:
                 if (s > bscore) { bscore = s; best = i; }
             }
             if (best < 0) break;
-            m = g->list[best]; g->list[best] = g->list[g->idx]; g->list[g->idx] = m;
+            m = g->list[best];
+            if (g->defer_losing && mfl(m) == 0) {
+                i16 attacker = TY(p->board[mfrom(m)]);
+                i16 victim = TY(p->board[mto(m)]);
+                if (attacker != 6 && attacker > victim && !see_ge(p, m, 0)) {
+                    /* Pack from the end so we can return the deferred moves
+                       in selection order without a second scoring pass. */
+                    g->capture_end--;
+                    g->list[best] = g->list[g->capture_end];
+                    g->list[g->capture_end] = m;
+                    continue;
+                }
+            }
+            g->list[best] = g->list[g->idx]; g->list[g->idx] = m;
             g->idx++;
             return m;
         }
@@ -907,6 +923,15 @@ again:
             }
             goto again;
         }
+        if (g->capture_end < g->n) {
+            g->stage = MG_LATE_CAPS; g->idx = g->n;
+            goto again;
+        }
+        g->stage = MG_QUIETS; g->idx = 0;
+        goto again;
+
+    case MG_LATE_CAPS:
+        if (g->idx > g->capture_end) return g->list[--g->idx];
         g->stage = MG_QUIETS; g->idx = 0;
         goto again;
 
