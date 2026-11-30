@@ -652,7 +652,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     MGen mg;
     u16 m, ttm = 0, bestmove = 0;
     Score best = -INF, original_alpha = alpha;
-    i16 legal = 0, in_check = 0, move_count = 0, upcoming = 0, root_index = 0;
+    i16 us, legal = 0, in_check, move_count = 0, upcoming = 0, root_index = 0;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
     TTData tt;
 
@@ -745,7 +745,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        neither leave a check unresolved nor open a new line), so its legality
        is_attacked test can be skipped. Computed at every node, including the
        root, whose pseudo-legal moves take the same legality path. */
-    in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);
+    us = p->side;
+    in_check = is_attacked(p, p->ks[us], us ^ 1);
     child_type = node_type == NODE_CUT ? NODE_ALL : NODE_CUT;
 
     /* Give a principal-variation evasion one full reply ply before
@@ -830,13 +831,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
-            i16 us, pc, child_half, legal_move = 0;
+            i16 pc, child_half, legal_move = 0;
             u16 flags;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
             /* Generated moves and validated killers already have an owned mover. */
-            if (m == ttm && (!pc || CO(pc) != (p->side ? 8 : 0))) continue;
+            if (m == ttm && (!pc || CO(pc) != (us ? 8 : 0))) continue;
             flags = m & 0xF000U;
             /* Late-move pruning takes precedence over SEE at its eligible
                depths. The depth-one deficit can lower the move threshold. */
@@ -878,7 +879,6 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
                                                         counter-move lookup */
             do_make(p, m, &u);
-            us = p->side ^ 1;                        /* mover */
             /* Legality: if not in check, a non-king, non-EP move from a square off
                the mover king's lines cannot leave the king attacked, so skip the
                is_attacked test. Otherwise (in check, king move, EP, or an aligned
@@ -886,7 +886,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             if (!legal_move)
                 legal_move = (!in_check && TY(pc) != 6 && flags != ((u16)MF_EP << 12) &&
                               !sq_on_king_line(p, mfrom(m), us)) ||
-                             !is_attacked(p, p->ks[us], p->side);
+                             !is_attacked(p, p->ks[us], us ^ 1);
             if (legal_move) {
                 i16 history_depth = depth;
                 legal = 1;
