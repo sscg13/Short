@@ -107,6 +107,8 @@ typedef struct {
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 caps_only;    /* stop after the captures stage (quiescence) */
+    i16 defer_losing; /* try killers before selected SEE-losing captures */
+    i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
 
 #define MAXPLY 32         /* killers[] rows; movebuf rows cover ply 0..MAXPLY-1 */

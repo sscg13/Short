@@ -113,6 +113,27 @@ static int search_state_selftest(void) {
             }
         }
     }
+    {
+        u16 winning = MK(0x26, 0x17, 0, 0);   /* h2xg3 */
+        u16 losing = MK(0x43, 0x33, 0, 0);    /* Qd4xd5, met by ...Rxd5 */
+        u16 killer = MK(0x07, 0x06, 0, 0);    /* Kg1-h1 */
+        parse_fen(&p, "k2r4/8/8/3p4/3Q4/6p1/7P/6K1 w - - 0 1");
+        st_check(see_ge(&p, winning, 0) && !see_ge(&p, losing, 0),
+                 "capture deferral test has both SEE outcomes");
+        n = gen_moves(&p, st_all);
+        mgen_init(&p, &mg, 0, killer, 0, 0, 0, 0);
+        mg.defer_losing = 1;
+        na = 0;
+        while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
+        st_check(na >= 3 && st_got[0] == winning && st_got[1] == killer &&
+                 st_got[2] == losing, "picker defers only the losing capture behind the killer");
+        st_check(na == n && m == 0, "capture deferral preserves move count");
+        for (i = 0; i < n; i++) {
+            j = 0;
+            for (k = 0; k < na; k++) if (st_got[k] == st_all[i]) j++;
+            st_check(j == 1, "capture deferral yields each generated move once");
+        }
+    }
     /* A former rook killer can match a pawn push only with a promotion. */
     for (c = 0; c < 2; c++) {
         i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;
