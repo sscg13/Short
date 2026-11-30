@@ -33,6 +33,10 @@ int time_selftest(void) {
     time_test_fake_clock = 1;
     time_limits_ms(7200000L, 40, 0, &soft, &hard);
     tm_check(soft == 90000L && hard == 270000L, "2h/40 allocation");
+    time_limits_ms(1260000L, 7, 0, &soft, &hard);
+    tm_check(soft == 90000L && hard == 270000L, "seven moves keep the normal target");
+    time_limits_ms(1080000L, 6, 0, &soft, &hard);
+    tm_check(soft == 135000L && hard == 270000L, "six moves use the larger soft target");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
     time_limits_ms(1000, 40, 2000, &soft, &hard);

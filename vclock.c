@@ -3,7 +3,8 @@
    VirtualTime=1 budgets work for CPU_model at CPU_KHz, ignoring GUI time
    commands. Each period replaces the remaining bank: 40 moves in 2 hours,
    then 20 moves in 1 hour, repeating. Soft/hard limits are half/1.5 times
-   the average allocation, except that the last move may use the bank.
+   the average allocation. Raise the soft limit in the final six moves
+   before a refill, and allow the last move to use the bank.
 
    There is one model: measured per-operation costs plus a fitted per-node
    residual, with cached TT eval writes and repetition work included. It
@@ -71,8 +72,8 @@ i16 vcpu_model = VCPU_80286; /* CPU_model index */
 i32 vtotal_nodes = 0;       /* nodes searched so far in the current move */
 
 /* Conservative allocation shared by the real and virtual clocks. Stop
-   after a complete depth at half the normal slice; the hard limit is 1.5x
-   that slice. This banks time rather than routinely overspending the average.
+   after a complete depth at half the normal slice, or three quarters in
+   the final six moves before a refill. The hard limit is 1.5x the slice.
    The last move before a refill can use the bank minus output reserve.
    Increment arrives afterwards, so it cannot raise the current bank cap. */
 void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
@@ -91,7 +92,7 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     if (moves_left == 1) {
         *soft_ms = *hard_ms = available;
     } else {
-        *soft_ms = target / 2;
+        *soft_ms = target / 2 + (moves_left <= 6 ? target / 4 : 0);
         if (*soft_ms < 1) *soft_ms = 1;
         *hard_ms = target > available - target / 2 ? available : target + target / 2;
     }
