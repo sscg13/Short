@@ -532,9 +532,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
     MGen mg;
     u16 m;
     i16 us, in_check, legal = 0;
-    Score stand, best = -INF;    /* fail-soft: return the true best found, even
-                                    outside [alpha,beta] - gives the caller a
-                                    tighter bound than a fail-hard clamp would. */
+    Score best;
 
     PCOUNT(c_qnodes);
     nodes_search++;
@@ -583,11 +581,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
     us = p->side;
     in_check = is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
-        stand = evaluate(p);
-        if (stand > best) best = stand;                            /* fail-soft baseline = stand-pat */
-        if (stand >= beta) { return stand; }         /* stand-pat cutoff */
+        Score stand = evaluate(p);
+        /* Return the fail-soft cutoff before initializing the move-loop best. */
+        if (stand >= beta) return stand;
+        best = stand > -INF ? stand : -INF;
         if (stand > alpha) alpha = stand;
-    }
+    } else best = -INF;
 
     mgen_init_q(&mg, ply, in_check);
 
