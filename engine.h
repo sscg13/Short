@@ -96,6 +96,8 @@ typedef struct {
 /* Save the parent signature once; undo must not repeat the far-key walk. */
 typedef struct { i16 cap, castle, ep; Sig sig; } Undo;
 
+enum { DEFER_NO_KILLER = -1, DEFER_OFF, DEFER_TRY, DEFER_FIRST, DEFER_SECOND };
+
 /* staged move generator state (see chess.c). One per active search node. */
 typedef struct {
     u16 *list;        /* active move list (movebuf[ply]) */
@@ -107,7 +109,7 @@ typedef struct {
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 caps_only;    /* stop after the captures stage (quiescence) */
-    i16 defer_losing; /* try killers before selected SEE-losing captures */
+    i16 defer_losing; /* DEFER_* state for SEE-losing captures and quiet killers */
     i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
 

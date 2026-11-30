@@ -769,6 +769,7 @@ static i16 quiet_killer_ok(Pos *p, u16 m) {
     i16 piece = p->board[from];
     i16 pt, i, d, diff;
 
+    PCOUNT(c_nm_killer);
     if (!piece) return 0;
     if (CO(piece) != (p->side ? 8 : 0)) return 0;   /* must be our piece */
     if (mfl(m) != 0) return 0;                      /* killers are flag-0 quiets */
@@ -823,7 +824,7 @@ void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm
     g->cm = cm;
     g->fm = fm;
     g->caps_only = 0;
-    g->defer_losing = 0;
+    g->defer_losing = DEFER_OFF;
 }
 
 /* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
@@ -837,7 +838,7 @@ void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     g->cm = 0;
     g->fm = 0;
     g->caps_only = !in_check;
-    g->defer_losing = 0;
+    g->defer_losing = DEFER_OFF;
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -883,7 +884,7 @@ again:
         if (g->idx == 0) g->capture_end = g->n = gen_caps(p, g->list);
         while (g->idx < g->capture_end) {
             /* A sole candidate needs no score when deferral is disabled. */
-            if (g->idx + 1 == g->capture_end && !g->defer_losing) {
+            if (g->idx + 1 == g->capture_end && g->defer_losing <= DEFER_OFF) {
                 m = g->list[g->idx];
                 if (m == g->ttm) break;
                 g->idx++;
@@ -900,16 +901,27 @@ again:
             }
             if (best < 0) break;
             m = g->list[best];
-            if (g->defer_losing && mfl(m) == 0) {
+            if (g->defer_losing > DEFER_OFF && mfl(m) == 0) {
                 i16 attacker = TY(p->board[mfrom(m)]);
                 i16 victim = TY(p->board[mto(m)]);
                 if (attacker != 6 && attacker > victim && !see_ge(p, m, 0)) {
-                    /* Pack from the end so we can return the deferred moves
-                       in selection order without a second scoring pass. */
-                    g->capture_end--;
-                    g->list[best] = g->list[g->capture_end];
-                    g->list[g->capture_end] = m;
-                    continue;
+                    /* Check for a usable killer on the first deferral. The
+                       node position stays the same between calls. */
+                    if (g->defer_losing == DEFER_TRY) {
+                        if (g->k0 && g->k0 != g->ttm && quiet_killer_ok(p, g->k0))
+                            g->defer_losing = DEFER_FIRST;
+                        else if (g->k1 && g->k1 != g->ttm && quiet_killer_ok(p, g->k1))
+                            g->defer_losing = DEFER_SECOND;
+                        else
+                            g->defer_losing = DEFER_NO_KILLER;
+                    }
+                    if (g->defer_losing > DEFER_OFF) {
+                        /* Keep deferred captures in selection order. */
+                        g->capture_end--;
+                        g->list[best] = g->list[g->capture_end];
+                        g->list[g->capture_end] = m;
+                        continue;
+                    }
                 }
             }
             g->list[best] = g->list[g->idx]; g->list[g->idx] = m;
@@ -921,13 +933,15 @@ again:
         goto again;
 
     case MG_KILLERS:
+        if (g->idx == 0) {
+            if (g->defer_losing == DEFER_FIRST) { g->idx = 1; return g->k0; }
+            if (g->defer_losing == DEFER_SECOND) { g->idx = 2; return g->k1; }
+            if (g->defer_losing == DEFER_NO_KILLER) g->idx = 2;
+        }
         if (g->idx < 2) {
             u16 k = (g->idx == 0) ? g->k0 : g->k1;
             g->idx++;
-            if (k && k != g->ttm) {
-                PCOUNT(c_nm_killer);
-                if (quiet_killer_ok(p, k)) return k;
-            }
+            if (k && k != g->ttm && quiet_killer_ok(p, k)) return k;
             goto again;
         }
         if (g->capture_end < g->n) {
