@@ -268,6 +268,7 @@ u16 counter_move[64][12];
 u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
+static Score static_eval[MAXPLY];        /* -INF when the node needs no eval */
 
 /* A new game/position must not inherit ordering learned in earlier games. */
 void search_clear_ordering(void) {
@@ -783,6 +784,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     /* RFP and NMP both need the static eval, and only at a non-PV, non-check
        node is it trustworthy enough to prune on, so it is computed once here
        and shared by the two stages below. */
+    static_eval[ply] = -INF;
     if (!in_check && node_type != NODE_PV) {
         Score eval;
         if (!tt.eval_valid) {
@@ -791,6 +793,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             tt_store_eval(p, tt.slot, tt.eval);
         }
         eval = tt.eval;
+        static_eval[ply] = eval;
 
         /* reverse futility pruning. Skipped while in check (the eval is
            unreliable with the king exposed), at PV nodes (their score becomes a
@@ -826,7 +829,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
         if (depth >= NMP_DEPTH) {
-            if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
+            i16 margin = NMP_MARGIN;
+            /* A shallow null probe cannot see a quiet reply past the
+               horizon. Require more slack when two real moves made the
+               same side's static evaluation appreciably worse. */
+            if (depth <= NMP_RED + 1 && ply >= 3 &&
+                path_move[ply - 1] && path_move[ply - 2] &&
+                static_eval[ply - 2] != -INF &&
+                (i32)eval + 32 <= static_eval[ply - 2])
+                margin += 30;
+            if (eval >= beta + margin && has_np_material(p)) {
                 i16 R = NMP_RED + depth / 6;
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
                 Score sc;
