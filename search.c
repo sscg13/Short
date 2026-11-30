@@ -419,8 +419,8 @@ static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     return result;
 }
 
-/* aspiration windows: from depth >= 2 the root search confines itself to a
-   window of +-ASP_DELTA cp around the previous depth's score. A fail (the
+/* aspiration windows: from depth >= 2 the root search starts ASP_DELTA below
+   the previous score and ASP_DELTA - ASP_DELTA / 4 above it. A fail (the
    search result lands at or outside the window - with fail-soft that means
    the true value is outside) widens the window by doubling delta and re-searches.
    A window that contains any root move's exact value must contain the exact
@@ -1028,7 +1028,7 @@ void search_root(Pos *p, i16 maxdepth) {
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
             asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_hi = prev + delta - delta / 4;
         }
         nodes_search = 0;
         t0 = engine_clock();
@@ -1146,7 +1146,7 @@ u16 think(Pos *p, i16 maxdepth) {
         if (node_limit && cum >= node_limit) break;     /* `go nodes`: spent */
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
             asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_hi = prev + delta - delta / 4;
         }
         nodes_search = 0;
         node_cap = node_limit ? node_limit - cum : 0;
@@ -1341,7 +1341,7 @@ int bench(int depth) {
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
                 asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_hi = prev + delta - delta / 4;
             }
             nodes_search = 0;
             rep_reset();
@@ -1485,7 +1485,7 @@ int profile(int depth) {
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
                 asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_hi = prev + delta - delta / 4;
             }
             nodes_search = 0;
             rep_reset();
