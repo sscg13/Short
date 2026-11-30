@@ -1008,6 +1008,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     return best;
 }
 
+/* A fail-low can scan every root move. Give score drops a wider initial
+   allowance while keeping the fail-high margin and retry steps unchanged. */
+#define ASP_LOW_EXTRA 10
+
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
@@ -1023,7 +1027,7 @@ void search_root(Pos *p, i16 maxdepth) {
         double secs;
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-            asp_lo = prev - delta;
+            asp_lo = prev - delta - ASP_LOW_EXTRA;
             asp_hi = prev + delta;
         }
         nodes_search = 0;
@@ -1141,7 +1145,7 @@ u16 think(Pos *p, i16 maxdepth) {
         } else if (deadline > 0 && search_clock() >= deadline) break;
         if (node_limit && cum >= node_limit) break;     /* `go nodes`: spent */
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-            asp_lo = prev - delta;
+            asp_lo = prev - delta - ASP_LOW_EXTRA;
             asp_hi = prev + delta;
         }
         nodes_search = 0;
@@ -1336,7 +1340,7 @@ int bench(int depth) {
             u16 bm = 0;
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-                asp_lo = prev - delta;
+                asp_lo = prev - delta - ASP_LOW_EXTRA;
                 asp_hi = prev + delta;
             }
             nodes_search = 0;
@@ -1480,7 +1484,7 @@ int profile(int depth) {
             Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-                asp_lo = prev - delta;
+                asp_lo = prev - delta - ASP_LOW_EXTRA;
                 asp_hi = prev + delta;
             }
             nodes_search = 0;
