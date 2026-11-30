@@ -650,7 +650,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
             if ((victim < pt || victim >= 6) && !see_ge(p, m, 0)) continue;
         }
 #endif
-        do_make(p, m, &u);
+        do_make_mover(p, m, from, pc, &u);
         if (in_check || pt == 6 || (m & 0xF000U) == ((u16)MF_EP << 12))
             illegal = is_attacked(p, p->ks[us], us ^ 1);
         else {
@@ -908,11 +908,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
-            i16 pc, child_half, legal_move = 0;
+            i16 from, pc, child_half, legal_move = 0;
             u16 flags;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
-            pc = p->board[mfrom(m)];                 /* moving piece, before the make */
+            from = mfrom(m);
+            pc = p->board[from];
             /* Generated moves and validated killers already have an owned mover. */
             if (m == ttm && (!pc || CO(pc) != (us ? 8 : 0))) continue;
             flags = m & 0xF000U;
@@ -955,13 +956,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             }
             path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
                                                         counter-move lookup */
-            do_make(p, m, &u);
+            do_make_mover(p, m, from, pc, &u);
             if (!legal_move) {
                 i16 king = p->ks[us];
                 if (in_check || TY(pc) == 6 || flags == ((u16)MF_EP << 12))
                     legal_move = !is_attacked(p, king, us ^ 1);
                 else {
-                    i16 step = king_ray[(u8)(CHECK_FROM(m) - king)];
+                    i16 step = king_ray[(u8)(from - king)];
                     legal_move = !step || !king_ray_attacked(p, king, step, us ^ 1);
                 }
             }

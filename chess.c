@@ -180,9 +180,13 @@ static void cast_mask_build(void) {
 }
 
 void do_make(Pos *p, u16 m, Undo *u) {
-    i16 from = mfrom(m), to = mto(m);
+    i16 from = mfrom(m);
+    do_make_mover(p, m, from, p->board[from], u);
+}
+
+void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
+    i16 to = mto(m);
     i16 fl = mfl(m);
-    i16 piece = p->board[from];
     i16 promo = ispromo(m) ? (CO(piece) | (fl + 1)) : 0;
     i16 post = promo ? promo : piece;
 

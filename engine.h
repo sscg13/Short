@@ -251,6 +251,7 @@ u32 timing_bios_ticks(void);         /* BIOS tick count (DOS calibration only) *
 
 /* ---- search.c ---- */
 void do_make(Pos *p, u16 m, Undo *u);
+void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u);
 void undo_move(Pos *p, u16 m, Undo *u);
 i16 nm_make(Pos *p);            /* expire EP, flip side/key; return saved EP */
 void nm_undo(Pos *p, i16 ep);    /* restore the EP returned by matching make */
