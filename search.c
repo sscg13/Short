@@ -1105,6 +1105,7 @@ static void print_score_uci(Score score) {
 u16 think(Pos *p, i16 maxdepth) {
     i16 d, i;
     i16 extra_depth_available = 1;
+    i16 prior_depth_changed_move = 0;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
@@ -1136,6 +1137,7 @@ u16 think(Pos *p, i16 maxdepth) {
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
         i16 delta = ASP_DELTA;
+        i16 move_changed;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
         } else if (deadline > 0 && search_clock() >= deadline) break;
@@ -1221,14 +1223,17 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
-        /* At the soft deadline, a new best move can earn one more depth.
-           The hard limit still stops the search within that depth. */
+        /* A best-move change in either of the last two completed depths can
+           earn one more depth. The hard limit still applies. */
+        move_changed = previous_move && bm && bm != previous_move;
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
-            if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
+            if (!extra_depth_available || !bm ||
+                (!move_changed && !prior_depth_changed_move))
                 break;
             extra_depth_available = 0;
         }
+        prior_depth_changed_move = move_changed;
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.

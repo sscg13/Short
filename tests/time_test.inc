@@ -131,6 +131,30 @@ int time_selftest(void) {
                  "soft target allows one extra depth after a best-move change");
     }
 
+    /* Cross the soft target at depth 3 after a change at depth 2, even
+       when depth 3 confirms the same move. */
+    for (i = 0; i < BENCH_N; ++i) {
+        u16 second, third;
+        i16 expected_depth;
+        tm_prepare(&p, bench_fens[i]);
+        first = think(&p, 1);
+        tm_prepare(&p, bench_fens[i]);
+        second = think(&p, 2);
+        first_nodes = vtotal_nodes;
+        tm_prepare(&p, bench_fens[i]);
+        third = think(&p, 3);
+        expected_depth = third && ((second && third != second) ||
+                                  (first && second && first != second)) ? 4 : 3;
+        tm_prepare(&p, bench_fens[i]);
+        full = think(&p, expected_depth);
+        tm_prepare(&p, bench_fens[i]);
+        soft_deadline = (clock_t)(first_nodes + 1);
+        deadline = (clock_t)10000000L;
+        m = think(&p, 5);
+        tm_check(time_test_depth == expected_depth && m == full && !stop_now,
+                 "soft target considers a best-move change one depth earlier");
+    }
+
 #ifdef VCLOCK
     {
         i16 model;
