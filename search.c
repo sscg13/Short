@@ -1108,6 +1108,11 @@ u16 think(Pos *p, i16 maxdepth) {
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
     clock_t t0 = vtime_mode ? 0 : engine_clock();
+    clock_t last_finished = t0, forecast_limit = 0;
+    if (!node_limit) {
+        if (vtime_mode) forecast_limit = (clock_t)vclock_forecast_limit_ms();
+        else if (soft_deadline > 0 && soft_deadline < deadline) forecast_limit = deadline;
+    }
 #ifdef TIME_TEST
     time_test_depth = 0;
 #endif
@@ -1212,6 +1217,16 @@ u16 think(Pos *p, i16 maxdepth) {
             if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
                 break;
             extra_depth_available = 0;
+        }
+        /* If the best move held and another depth would take four times
+           this one, save the bank rather than start an unlikely iteration. */
+        if (forecast_limit && d < maxdepth) {
+            clock_t finished = vtime_mode ? (clock_t)vclock_elapsed_ms() : search_clock();
+            if (d >= 4 && bm && bm == previous_move && finished > last_finished &&
+                finished < forecast_limit &&
+                finished - last_finished > (forecast_limit - finished) / 4)
+                break;
+            last_finished = finished;
         }
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);

@@ -640,6 +640,10 @@ i32 vclock_elapsed_ms(void) {
     return (i32)(vclock_cyc() / vcpu_khz);
 }
 
+i32 vclock_forecast_limit_ms(void) {
+    return vsoft_cyc > 0 && vsoft_cyc < vbudget_cyc ? (i32)(vbudget_cyc / vcpu_khz) : 0;
+}
+
 /* charge the current period the virtual ms the completed move consumed and
    close out its bookkeeping; returns the consumed virtual ms. */
 i32 vclock_charge(void) {
@@ -733,6 +737,7 @@ void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms;
 i16 vclock_soft_hit(void) { return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }
+i32 vclock_forecast_limit_ms(void) { return 0; }
 i32 vclock_charge(void) { return 0; }
 
 #ifdef TIME_TEST
