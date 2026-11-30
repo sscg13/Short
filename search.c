@@ -1156,6 +1156,8 @@ static void print_score_uci(Score score) {
 u16 think(Pos *p, i16 maxdepth) {
     i16 d, i;
     i16 extra_depth_available = 1;
+    i16 previous_reply_changed = 0;
+    u16 previous_reply = 0;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
@@ -1186,6 +1188,8 @@ u16 think(Pos *p, i16 maxdepth) {
         u16 bm = 0;
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
+        u16 reply;
+        i16 reply_changed;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
@@ -1228,6 +1232,10 @@ u16 think(Pos *p, i16 maxdepth) {
         }
         prev = bsc;
         bestm = bm;
+        reply = pv_len[0] > 1 ? pv[0][1] : 0;
+        reply_changed = bm && bm == previous_move && reply && previous_reply &&
+                        reply != previous_reply;
+        previous_reply = reply;
         cum += nodes_search;
 #ifdef DBG_LOG
         completed_depth = d;
@@ -1272,14 +1280,18 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
-        /* At the soft deadline, a new best move can earn one more depth.
-           The hard limit still stops the search within that depth. */
+        /* At the soft deadline, give the root one more depth if its best
+           move changed or the same move saw two consecutive reply changes. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
-            if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
+            if (!extra_depth_available || !previous_move || !bm)
+                break;
+            if (bm == previous_move &&
+                !(d >= 5 && !node_limit && reply_changed && previous_reply_changed))
                 break;
             extra_depth_available = 0;
         }
+        previous_reply_changed = reply_changed;
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
