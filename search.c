@@ -768,10 +768,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     /* in-check status of the side to move: a non-king, non-EP move from a
        square NOT on the king's rank/file/diagonal is then always legal (it can
        neither leave a check unresolved nor open a new line), so its legality
-       is_attacked test can be skipped. Computed at every node, including the
-       root, whose pseudo-legal moves take the same legality path. */
+       is_attacked test can be skipped. Root and special moves keep the full
+       check scan. An ordinary previous move can rule out check by geometry. */
     us = p->side;
-    in_check = is_attacked(p, p->ks[us], us ^ 1);
+    {
+        i16 king = p->ks[us];
+        u16 last = ply ? path_move[ply - 1] : 0;
+        in_check = (!last || mfl(last) != 0 ||
+                    MAY_GIVE_CHECK(mfrom(last), mto(last), path_pc[ply - 1], king)) &&
+                   is_attacked(p, king, us ^ 1);
+    }
     child_type = node_type == NODE_CUT ? NODE_ALL : NODE_CUT;
 
     /* Give a principal-variation evasion one full reply ply before
