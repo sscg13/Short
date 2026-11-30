@@ -84,30 +84,30 @@ void zob_init(void) {
 #define ZEPI(ep) ((ep) < 0 ? 64 : (i16)sq2c(ep))
 
 /* XOR the move's signature delta into p->sig after board/castle/ep updates,
-   before the side flip. board[to] holds the moved piece, board[from] is empty,
-   p->castle/ep hold the NEW values and u the OLD. Undo restores u->sig. */
-static void zob_apply(Pos *p, u16 m, const Undo *u) {
-    i16 from = mfrom(m), to = mto(m), fl = mfl(m);
+   before the side flip. post is the piece written at the destination.
+   p->castle/ep hold the new values and u the old. Undo restores u->sig. */
+static void zob_apply(Pos *p, u16 m, const Undo *u, i16 post) {
+    i16 from_index = m & 0x3F, to_index = (m >> 6) & 0x3F;
+    i16 fl = mfl(m);
     i16 side = p->side;                       /* old side to move (pre-flip) */
-    i16 post = p->board[to];                  /* piece at dest (mover or promo) */
     i16 orig = ispromo(m) ? (side ? BP : WP) : post;
     i16 rf, rt;
 
-    p->sig ^= zpsq[orig][sq2c(from)];
-    p->sig ^= zpsq[post][sq2c(to)];
+    p->sig ^= zpsq[orig][from_index];
+    p->sig ^= zpsq[post][to_index];
     if (fl == MF_EP) {
-        i16 esq = side ? to + 16 : to - 16;   /* captured pawn square */
-        p->sig ^= zpsq[side ? WP : BP][sq2c(esq)];
+        i16 ep_index = (to_index + (side ? 8 : -8)) & 0x3F;
+        p->sig ^= zpsq[side ? WP : BP][ep_index];
     } else if (u->cap) {
-        p->sig ^= zpsq[u->cap][sq2c(to)];
+        p->sig ^= zpsq[u->cap][to_index];
     }
     if (fl == MF_CASTLE) {
-        if (to == 0x06)      { rf = 0x07; rt = 0x05; }
-        else if (to == 0x02) { rf = 0x00; rt = 0x03; }
-        else if (to == 0x76) { rf = 0x77; rt = 0x75; }
-        else                 { rf = 0x70; rt = 0x73; }
-        p->sig ^= zpsq[side ? BR : WR][sq2c(rf)];
-        p->sig ^= zpsq[side ? BR : WR][sq2c(rt)];
+        if (to_index == sq2c(0x06))      { rf = sq2c(0x07); rt = sq2c(0x05); }
+        else if (to_index == sq2c(0x02)) { rf = sq2c(0x00); rt = sq2c(0x03); }
+        else if (to_index == sq2c(0x76)) { rf = sq2c(0x77); rt = sq2c(0x75); }
+        else                           { rf = sq2c(0x70); rt = sq2c(0x73); }
+        p->sig ^= zpsq[side ? BR : WR][rf];
+        p->sig ^= zpsq[side ? BR : WR][rt];
     }
     /* Equal old/new state keys cancel. Most moves change neither component. */
     if (u->castle != p->castle) {
@@ -184,6 +184,7 @@ void do_make(Pos *p, u16 m, Undo *u) {
     i16 fl = mfl(m);
     i16 piece = p->board[from];
     i16 promo = ispromo(m) ? (CO(piece) | (fl + 1)) : 0;
+    i16 post = promo ? promo : piece;
 
     PCOUNT(c_make);
 
@@ -192,7 +193,7 @@ void do_make(Pos *p, u16 m, Undo *u) {
     u->ep = p->ep;
     u->sig = p->sig;
 
-    p->board[to] = promo ? promo : piece;
+    p->board[to] = post;
     p->board[from] = EMPTY;
 
     if (fl == MF_CASTLE) {
@@ -225,7 +226,7 @@ void do_make(Pos *p, u16 m, Undo *u) {
 
     if (TY(piece) == 6) p->ks[p->side] = to;
 
-    zob_apply(p, m, u);          /* sig: old -> new (board/castle/ep already set) */
+    zob_apply(p, m, u, post);    /* sig: old -> new (board/castle/ep already set) */
 
     p->side ^= 1;
 
