@@ -941,11 +941,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     legal_move = 1;
                 } else if (TY(pc) != 6) {
+                    i16 threshold = pvs_see_threshold[captured != EMPTY][depth];
+                    if (captured != EMPTY && depth <= 2) {
+                        u16 previous = path_move[ply - 1];
+                        /* Give an immediate capture of the last mover more room. */
+                        if (previous && CHECK_TO(previous) == to) threshold -= 80;
+                    }
 #ifdef SEE_TEST
                     ++st_pvs_tries;
 #endif
-                    if (!see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
-                                         from, to, pc, captured)) {
+                    if (!see_ge_ordinary(p, threshold, from, to, pc, captured)) {
                         i16 probe = pruning_probe(p, m, pc, captured);
                         PCOUNT(c_see_probe);
                         if (probe <= 0) {
