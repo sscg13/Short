@@ -160,6 +160,25 @@ static void apply_move(Pos *p, u16 m) {
     if (g_sigs_n < MAX_G_SIGS) g_sigs[g_sigs_n++] = pos_sig(p);
 }
 
+/* Spend a little more of the existing budget when check leaves a choice
+   between legal replies. Forced moves retain the ordinary soft target. */
+static i32 evasion_soft_limit(Pos *p, i32 soft_ms, i32 hard_ms) {
+    u16 *moves;
+    i16 i, n, legal = 0;
+    i32 extra;
+    if (soft_ms < 4 || soft_ms >= hard_ms ||
+        !is_attacked(p, p->ks[p->side], p->side ^ 1)) return soft_ms;
+    moves = movebuf[28];
+    n = gen_moves(p, moves);
+    for (i = 0; i < n; i++) {
+        if (legal_move(p, moves[i]) && ++legal == 2) {
+            extra = soft_ms / 4;
+            return extra < hard_ms - soft_ms ? soft_ms + extra : hard_ms;
+        }
+    }
+    return soft_ms;
+}
+
 static void xb_go(void) {
     u16 *list = movebuf[28];
     i16 n = gen_moves(&gpos, list);
@@ -190,6 +209,7 @@ static void xb_go(void) {
         i32 soft_ms, hard_ms;
         if (vtime_mode) {
             vclock_limits_ms(&soft_ms, &hard_ms);
+            soft_ms = evasion_soft_limit(&gpos, soft_ms, hard_ms);
             vclock_reset();
             vclock_set_limits(soft_ms, hard_ms);
             search_set_limits(0, 0);
@@ -209,6 +229,7 @@ static void xb_go(void) {
                 time_limits_ms(remaining_ms, moves_left, (i32)xb_level_inc * 1000,
                                &soft_ms, &hard_ms);
             } else soft_ms = hard_ms = 3000 - TIME_MARGIN_MS;
+            soft_ms = evasion_soft_limit(&gpos, soft_ms, hard_ms);
             search_set_limits(soft_ms, hard_ms);
             dbgf("go: side=%d st=%d time_cs=%ld level=%d+%d soft_ms=%ld hard_ms=%ld\n",
                  gpos.side, xb_st, (long)xb_time_cs, xb_level_mps, xb_level_inc,
@@ -368,6 +389,8 @@ static void uci_go(char *a) {
 
     if (vtime_mode) {
         vclock_limits_ms(&soft_ms, &hard_ms);
+        if (!depth_seen && nodes <= 0 && movetime <= 0)
+            soft_ms = evasion_soft_limit(&gpos, soft_ms, hard_ms);
         vclock_reset();
         vclock_set_limits(soft_ms, hard_ms);
         search_set_limits(0, 0);
@@ -384,6 +407,8 @@ static void uci_go(char *a) {
         i32 inc = gpos.side ? binc : winc;
         i16 ml = mtg > 0 ? mtg : 40;     /* no movestogo: OpenBench's 40/2h */
         time_limits_ms(remaining, ml, inc, &soft_ms, &hard_ms);
+        if (!depth_seen && nodes <= 0)
+            soft_ms = evasion_soft_limit(&gpos, soft_ms, hard_ms);
         search_set_limits(soft_ms, hard_ms);
     } else {
         search_set_limits(0, 0);
