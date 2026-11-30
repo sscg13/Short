@@ -1105,7 +1105,7 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 d, i;
     i16 extra_depth_available = 1;
 #ifdef DBG_LOG
@@ -1230,6 +1230,13 @@ u16 think(Pos *p, i16 maxdepth) {
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
             if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
                 break;
+            if (banked && bsc > -(MATE - MAXPLY) && bsc < MATE - MAXPLY) {
+                /* Use the previous move's score from the same completed
+                   pass. A scout fail-low gives an upper bound for it. */
+                for (i = 0; i < root_n; i++)
+                    if (root_m[i] == previous_move) break;
+                if (i < root_n && bsc < root_score[i] + 16) break;
+            }
             extra_depth_available = 0;
         }
     }
@@ -1247,6 +1254,10 @@ u16 think(Pos *p, i16 maxdepth) {
     }
     nnue_active = 0;
     return bestm;
+}
+
+u16 think(Pos *p, i16 maxdepth) {
+    return think_banked(p, maxdepth, 0);
 }
 
 /* ------------------------------------------------------------------ */
