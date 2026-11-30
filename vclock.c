@@ -2,7 +2,7 @@
 
    VirtualTime=1 budgets work for CPU_model at CPU_KHz, ignoring GUI time
    commands. Each period replaces the remaining bank: 40 moves in 2 hours,
-   then 20 moves in 1 hour, repeating. Soft/hard limits are half/1.5 times
+   then 20 moves in 1 hour, repeating. Soft/hard limits are half/1.75 times
    the average allocation, except that the last move may use the bank.
 
    There is one model: measured per-operation costs plus a fitted per-node
@@ -71,7 +71,7 @@ i16 vcpu_model = VCPU_80286; /* CPU_model index */
 i32 vtotal_nodes = 0;       /* nodes searched so far in the current move */
 
 /* Conservative allocation shared by the real and virtual clocks. Stop
-   after a complete depth at half the normal slice; the hard limit is 1.5x
+   after a complete depth at half the normal slice; the hard limit is 1.75x
    that slice. This banks time rather than routinely overspending the average.
    The last move before a refill can use the bank minus output reserve.
    Increment arrives afterwards, so it cannot raise the current bank cap. */
@@ -91,9 +91,10 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     if (moves_left == 1) {
         *soft_ms = *hard_ms = available;
     } else {
+        i32 extra = target / 2 + target / 4;
         *soft_ms = target / 2;
         if (*soft_ms < 1) *soft_ms = 1;
-        *hard_ms = target > available - target / 2 ? available : target + target / 2;
+        *hard_ms = target > available - extra ? available : target + extra;
     }
 }
 
@@ -197,10 +198,10 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    part of the plan cost they carry is unchanged in kind. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   2258,   2837,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   5800,   6805,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   4534,   5662,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   3301,   3874,   1181,   1228 }, /* 80186 */
+    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   1905,   2484,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4489,   5494,   2246,   2389 }, /* 8088 */
+    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3474,   4602,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2787,   3360,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -322,13 +323,16 @@ static const RepCost rep_cost[4] = {
    80186 step is (4207 - 567) / 1.002 = 3,633 and the other CPUs keep their old
    step ratio (x0.7694). Entry stays at the measured prologue. The 80186 is
    measured; the others cannot run the markers, so they scale by ratio, the
-   same rule the att/gc rows use. See artifacts/vclock-fit-2026-11-09. */
+   same rule the att/gc rows use. See artifacts/vclock-fit-2026-11-09.
+   The doubled-offset slider walk saves 357/874/797/502 cycles
+   per scan in CPU table order. The 80186 value uses SEE markers.
+   The other values use the depth-four whole-search delta. */
 typedef struct { i32 entry, step; } SeeCost;
 static const SeeCost see_cost[4] = {
-    {  419,  2151 }, /* 80286: measured entry / scan scaled from 80186 */
-    { 1290,  6617 }, /* 8088: measured entry / scan scaled from 80186 */
-    { 1053,  5893 }, /* 8086: measured entry / scan scaled from 80186 */
-    {  567,  3633 }, /* 80186: measured entry / measured in-situ scan */
+    {  419,  1794 }, /* 80286: measured entry / scan scaled from 80186 */
+    { 1290,  5743 }, /* 8088: measured entry / scan scaled from 80186 */
+    { 1053,  5096 }, /* 8086: measured entry / scan scaled from 80186 */
+    {  567,  3131 }, /* 80186: measured entry / measured in-situ scan */
 };
 
 /* Move ordering, split out of the rn/rm residual on 2026-11-09. Steps are the
@@ -346,11 +350,35 @@ static const SeeCost see_cost[4] = {
    operations per node vary with the tree shape.
    See artifacts/vclock-ordering-2026-11-09/REPORT.md. */
 typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
+/* The 2026-11-30 geometry lookup lowers killer validation by
+   46/494/62/84 cycles per call on the depth-4 search. */
 static const OrdCost ord_cost[4] = {
-    {  274,    95,   81,    124,    607,  296 }, /* 80286 */
-    {  899,   313,  267,    408,   1996,  974 }, /* 8088 */
-    {  787,   274,  234,    357,   1747,  853 }, /* 8086 */
-    {  434,   151,  129,    197,    963,  470 }, /* 80186 */
+    {  274,    95,   81,    124,    561,  296 }, /* 80286 */
+    {  899,   313,  267,    408,   1502,  974 }, /* 8088 */
+    {  787,   274,  234,    357,   1685,  853 }, /* 8086 */
+    {  434,   151,  129,    197,    879,  470 }, /* 80186 */
+};
+
+/* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
+   charged separately. The geometry filter adds 75/144/272/161 cycles per
+   probe to both rows, after accounting for the skipped attack calls.
+   See artifacts/check-geometry-exact-2026-11-28/REPORT.md. */
+static const i16 lmp_probe_adjustment[4] = {
+    -68, -1520, -436, -322     /* 80286, 8088, 8086, 80186 */
+};
+
+static const i16 see_probe_adjustment[4] = {
+    124, 266, 578, 222        /* 80286, 8088, 8086, 80186 */
+};
+
+/* Direct key folds shorten probes. Bound stores reuse the probed slot,
+   as eval-only writes already did. Each adjustment is relative to the
+   original costs in the CPU table. */
+static const i16 tt_fold_adjustment[4] = {
+    -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
+};
+static const i16 tt_store_adjustment[4] = {
+    -211, -678, -740, -429
 };
 
 static i64 vclock_cyc(void) {
@@ -365,8 +393,8 @@ static i64 vclock_cyc(void) {
     r += (i64)w->nm  * (c_nn_make + c_nn_undo);
     r += (i64)w->rf  * c_refresh;
     r += (i64)w->ev  * c_nn_eval;
-    r += (i64)w->tp  * c_tt_probe;
-    r += (i64)w->ts  * c_tt_store;
+    r += ((i64)w->tp + tt_fold_adjustment[vcpu_model]) * c_tt_probe;
+    r += ((i64)w->ts + tt_store_adjustment[vcpu_model]) * c_tt_store;
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
@@ -376,6 +404,8 @@ static i64 vclock_cyc(void) {
     r += (i64)rep_cost[vcpu_model].lookup * c_rep_lookup;
     r += (i64)see_cost[vcpu_model].entry * c_see;
     r += (i64)see_cost[vcpu_model].step * c_see_step;
+    r += (i64)lmp_probe_adjustment[vcpu_model] * c_lmp_probe;
+    r += (i64)see_probe_adjustment[vcpu_model] * c_see_probe;
     {
         const OrdCost *o = &ord_cost[vcpu_model];
         r += (i64)o->cap    * c_nm_capscan;
@@ -438,15 +468,110 @@ i32 vclock_est_nps(i32 nodes) {
    See artifacts/net3-ema-promotion-2026-11-18/REPORT.md and
    artifacts/8086-deskpro-2026-11-23/REPORT.md.
 
+   2026-11-28: board-only LMP keeps the depth-4 tree and reduces the search
+   totals on all four CPUs. See artifacts/lmp-board-probe-2026-11-28/REPORT.md.
+   The SEE check probe also keeps that tree and reduces the search totals.
+   See artifacts/see-board-probe-2026-11-28/REPORT.md.
+   The geometry filter next removes impossible check probes on the same tree.
+   See artifacts/check-geometry-exact-2026-11-28/REPORT.md.
+   Folding TT keys directly reduces probe and store cost on the same tree.
+   See artifacts/tt-key-fold-2026-11-28/REPORT.md.
+   Quiet-history penalties restricted to PV and cut nodes change the tree.
+   The reference below measures that tree with the direct TT key fold.
+   See artifacts/history-all-current-2026-11-28/REPORT.md.
+   Earlier late-quiet pruning at depth one changes the tree and adds a
+   per-candidate gate. Existing operation rows account for the measured work
+   except for a depth-4 residual of 61/233/182/106 cycles per node. Both
+   residual rows include that delta. See artifacts/frontier-futility-2026-11-28/REPORT.md.
+   Sharing the shallow pruning gates keeps the same tree and lowers the
+   per-node residual by 48/135/129/66 cycles. See
+   artifacts/pruning-gates-current-2026-11-28/REPORT.md.
+   Reusing the mover and piece for quiet-history writes keeps the same
+   tree and saves another 14/36/34/10 cycles per node. See
+   artifacts/history-mover-2026-11-28/REPORT.md.
+   Comparing masked move flags directly retains the same tree and lowers
+   both residual rows by 9/117/122/42 cycles per node. See
+   artifacts/search-flag-mask-2026-11-28/REPORT.md.
+   Retaining the previous TT move on an upper-bound write changes the tree
+   to 25,963 nodes. The existing model matches the new level within 0.1%
+   on every CPU.
+   Reusing the probed slot for bound stores keeps that tree and saves
+   76/135/237/71 measured cycles per bound store in CPU order.
+   Skipping ineffective shallow LMR lookups lowers rn/rm by
+   13/71/56/31 cycles on the 26,836-node tree.
+   Using generated move data directly in quiescence lowers rn/rm by
+   59/217/165/106 cycles on the 26,525-node tree.
+   One quiescence picker initializer lowers rn/rm by 4/0/6/5 cycles
+   on the same tree.
+   Skipping empty repetition windows lowers rn/rm by 48/151/130/69
+   cycles on the same tree.
+   Skipping calls for empty upcoming-repetition windows lowers rn/rm
+   by 32/72/54/42 cycles on the same tree.
+   Removing the redundant halfmove-clock en passant test lowers rn/rm
+   by 9/42/37/16 cycles on the same tree.
+   Resolving simple SEE results in quiescence drops the old call charges
+   by more than the measured savings. Add 49/171/128/49 to rn/rm so the
+   model follows the smaller measured change on the same tree.
+   Using a word multiply and shift for quiet-history gravity lowers both
+   residual rows by 38/163/136/79 cycles on the same tree.
+     Skipping selection sort on ordered root lists lowers both residual rows
+     by 39/48/51/38 on the same depth-4 tree.
+     Checking mover ownership only for the TT move lowers both residual rows
+     by 18/54/39/27 on the same tree.
+     Checking the quiescence stand-pat cutoff first lowers both residual
+     rows by another 5/23/20/13 cycles per node on the same tree.
+     Reusing the mover's side in quiescence lowers both residual rows by
+     8/23/14/3 on the same depth-4 tree.
+     Rejecting illegal quiescence moves early lowers both residual rows by
+     17/68/49/32 cycles per node on the same depth-4 tree.
+     Reusing the mover's side in alpha-beta lowers both residual rows by
+     10/41/28/12 cycles per node on the same depth-4 tree.
+     Computing the reverse-futility midpoint in a word lowers both
+     residual rows by 9/34/20/14 cycles per node on the same depth-4 tree.
+     Taking a sole capture directly removes its ordering charge. The
+     remaining delta is +4/-62/-58/-22 cycles per node in both rows.
+     Scanning for null-move material from the mover's back rank changes
+     both residual rows by -24/-69/-72/-36 cycles per node.
+     Skipping unused move-picker initialization changes
+     both residual rows by -4/-34/-20/-16 cycles per node.
+     Switching directly between move-picker stages changes
+     both residual rows by -45/-116/-92/-69 cycles per node.
+     Clamping the PV copy length before the loop changes
+     both residual rows by 0/0/-9/-1 cycles per node.
+     Passing the moved piece and compact indices to the Zobrist update changes
+     both residual rows by -135/-538/-488/-210 cycles per node.
+     Deferring king-square cache writes in the pruning probe changes
+     both residual rows by -10/-23/-12/-14 cycles per node.
+     Filtering possible checks before quiescence changes
+     both residual rows by 70/262/254/140 cycles per node.
+     Applying the same check filter at the quiescence horizon changes
+     both residual rows by 36/119/141/68 cycles per node.
+     Filtering possible checks at full alpha-beta nodes changes
+     both residual rows by 26/89/115/51 cycles per node.
+     Decoding move squares through a 64-byte table in the check filter changes
+     both residual rows by -9/-46/-50/-17 cycles per node.
+     Scanning only the vacated ray for ordinary move legality changes
+     both residual rows by 62/122/154/102 cycles per node.
+     Scanning the vacated king ray in the pruning probe changes
+     both residual rows by 8/49/62/47 cycles per node.
+     Passing the known source and mover into make-move changes
+     both residual rows by -46/-156/-164/-77 cycles per node.
+     Passing decoded ordinary moves into SEE changes
+     both residual rows by -15/-75/-81/-32 cycles per node.
+     Inlining the TT mate-score range check changes
+     both residual rows by -13/-35/-32/-25 cycles per node.
+     Using byte strides to scan the king ray changes both residual rows
+     by -15/0/-3/-8 cycles per node.
+
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   27351
+#define VCLOCK_CAL_NODES   27686
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    23139,  /* 80286 */
-    74995,  /* 8088 */
-    64852,  /* 8086: direct deskpro8086, was 8088 x 54,971/64,289 (64,126) */
-    36826,  /* 80186 */
+    20417,  /* 80286 */
+    66049,  /* 8088 */
+    57334,  /* 8086 */
+    32566,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -522,6 +647,8 @@ void vclock_reset(void) {
     c_possig = 0;
     c_rep_scan = c_rep_upscan = c_rep_lookup = 0;
     c_see = c_see_step = 0;
+    c_lmp_probe = 0;
+    c_see_probe = 0;
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;
@@ -613,7 +740,7 @@ i16 vclock_selftest(void) {
     vcpu_khz = 25000;
     vclock_newgame();
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 270000L || vperiod_left != 40) ++failures;
+    if (soft != 90000L || hard != 315000L || vperiod_left != 40) ++failures;
     bank = vperiod_ms;
     vclock_set_limits(soft, hard);
     c_qnodes = 1000;
@@ -622,13 +749,13 @@ i16 vclock_selftest(void) {
     if (vclock_soft_hit() || vclock_budget_hit()) ++failures;
     vclock_limits_ms(&soft, &hard);
     if (soft != (vperiod_ms / 39) / 2 ||
-        hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2) ++failures;
+        hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2 + (vperiod_ms / 39) / 4) ++failures;
     for (i = 1; i < 40; ++i) { vclock_reset(); vclock_charge(); }
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 270000L || vperiod_left != 20) ++failures;
+    if (soft != 90000L || hard != 315000L || vperiod_left != 20) ++failures;
     for (i = 0; i < 20; ++i) { vclock_reset(); vclock_charge(); }
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 270000L || vperiod_left != 20) ++failures;
+    if (soft != 90000L || hard != 315000L || vperiod_left != 20) ++failures;
     vperiod_ms = 1000; vperiod_left = 1;
     vclock_limits_ms(&soft, &hard);
     if (soft != 970 || hard != 970) ++failures;
@@ -637,7 +764,7 @@ i16 vclock_selftest(void) {
     if (soft != 1 || hard != 1 || vperiod_left != 10) ++failures;
     vclock_newgame();
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 270000L || vperiod_left != 40) ++failures;
+    if (soft != 90000L || hard != 315000L || vperiod_left != 40) ++failures;
     printf("virtual selftest: failures=%d\n", failures);
     vclock_newgame();
     return failures;

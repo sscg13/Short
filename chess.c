@@ -84,30 +84,30 @@ void zob_init(void) {
 #define ZEPI(ep) ((ep) < 0 ? 64 : (i16)sq2c(ep))
 
 /* XOR the move's signature delta into p->sig after board/castle/ep updates,
-   before the side flip. board[to] holds the moved piece, board[from] is empty,
-   p->castle/ep hold the NEW values and u the OLD. Undo restores u->sig. */
-static void zob_apply(Pos *p, u16 m, const Undo *u) {
-    i16 from = mfrom(m), to = mto(m), fl = mfl(m);
+   before the side flip. post is the piece written at the destination.
+   p->castle/ep hold the new values and u the old. Undo restores u->sig. */
+static void zob_apply(Pos *p, u16 m, const Undo *u, i16 post) {
+    i16 from_index = m & 0x3F, to_index = (m >> 6) & 0x3F;
+    i16 fl = mfl(m);
     i16 side = p->side;                       /* old side to move (pre-flip) */
-    i16 post = p->board[to];                  /* piece at dest (mover or promo) */
     i16 orig = ispromo(m) ? (side ? BP : WP) : post;
     i16 rf, rt;
 
-    p->sig ^= zpsq[orig][sq2c(from)];
-    p->sig ^= zpsq[post][sq2c(to)];
+    p->sig ^= zpsq[orig][from_index];
+    p->sig ^= zpsq[post][to_index];
     if (fl == MF_EP) {
-        i16 esq = side ? to + 16 : to - 16;   /* captured pawn square */
-        p->sig ^= zpsq[side ? WP : BP][sq2c(esq)];
+        i16 ep_index = (to_index + (side ? 8 : -8)) & 0x3F;
+        p->sig ^= zpsq[side ? WP : BP][ep_index];
     } else if (u->cap) {
-        p->sig ^= zpsq[u->cap][sq2c(to)];
+        p->sig ^= zpsq[u->cap][to_index];
     }
     if (fl == MF_CASTLE) {
-        if (to == 0x06)      { rf = 0x07; rt = 0x05; }
-        else if (to == 0x02) { rf = 0x00; rt = 0x03; }
-        else if (to == 0x76) { rf = 0x77; rt = 0x75; }
-        else                 { rf = 0x70; rt = 0x73; }
-        p->sig ^= zpsq[side ? BR : WR][sq2c(rf)];
-        p->sig ^= zpsq[side ? BR : WR][sq2c(rt)];
+        if (to_index == sq2c(0x06))      { rf = sq2c(0x07); rt = sq2c(0x05); }
+        else if (to_index == sq2c(0x02)) { rf = sq2c(0x00); rt = sq2c(0x03); }
+        else if (to_index == sq2c(0x76)) { rf = sq2c(0x77); rt = sq2c(0x75); }
+        else                           { rf = sq2c(0x70); rt = sq2c(0x73); }
+        p->sig ^= zpsq[side ? BR : WR][rf];
+        p->sig ^= zpsq[side ? BR : WR][rt];
     }
     /* Equal old/new state keys cancel. Most moves change neither component. */
     if (u->castle != p->castle) {
@@ -180,10 +180,15 @@ static void cast_mask_build(void) {
 }
 
 void do_make(Pos *p, u16 m, Undo *u) {
-    i16 from = mfrom(m), to = mto(m);
+    i16 from = mfrom(m);
+    do_make_mover(p, m, from, p->board[from], u);
+}
+
+void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
+    i16 to = mto(m);
     i16 fl = mfl(m);
-    i16 piece = p->board[from];
     i16 promo = ispromo(m) ? (CO(piece) | (fl + 1)) : 0;
+    i16 post = promo ? promo : piece;
 
     PCOUNT(c_make);
 
@@ -192,7 +197,7 @@ void do_make(Pos *p, u16 m, Undo *u) {
     u->ep = p->ep;
     u->sig = p->sig;
 
-    p->board[to] = promo ? promo : piece;
+    p->board[to] = post;
     p->board[from] = EMPTY;
 
     if (fl == MF_CASTLE) {
@@ -225,7 +230,7 @@ void do_make(Pos *p, u16 m, Undo *u) {
 
     if (TY(piece) == 6) p->ks[p->side] = to;
 
-    zob_apply(p, m, u);          /* sig: old -> new (board/castle/ep already set) */
+    zob_apply(p, m, u, post);    /* sig: old -> new (board/castle/ep already set) */
 
     p->side ^= 1;
 
@@ -388,6 +393,7 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
     i16 i, from, pc, type, best = -1, value = 1000;
     i16 col = side ? 8 : 0, pawn = side ? BP : WP;
     i16 back = side ? 16 : -16;
+    const u8 *board_bytes = (const u8 *)&p->board;
     PCOUNT(c_see_step);
     from = to + back - 1;
     if (!(from & 0x88) && p->board[from] == pawn && see_legal(p, from, to, side))
@@ -411,14 +417,23 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
     SEE_KN(33)
 #undef SEE_KN
     for (i = 0; i < 8; ++i) {
-        from = to + qd[i];
-        while (!(from & 0x88) && !p->board[from]) from += qd[i];
-        if (from & 0x88) continue;
-        pc = p->board[from]; type = TY(pc);
+        i16 step = 2 * qd[i], offset = 2 * to + step;
+        /* The board has word entries, so the byte walk doubles both the
+           ray stride and the 0x88 off-board mask. */
+        pc = EMPTY;
+        while (!(offset & 0x110)) {
+            pc = *(const i16 *)(board_bytes + offset);
+            if (pc) break;
+            offset += step;
+        }
+        if (pc == EMPTY) continue;
+        type = TY(pc);
         if (CO(pc) != col || type < 3 || type > 5) continue;
         if (type != 5 && type != ((qd[i] == -16 || qd[i] == -1 ||
                                   qd[i] == 1 || qd[i] == 16) ? 4 : 3)) continue;
-        if (mval[type] < value && see_legal(p, from, to, side)) {
+        if (mval[type] >= value) continue;
+        from = offset >> 1;
+        if (see_legal(p, from, to, side)) {
             best = from; value = mval[type];
         }
     }
@@ -437,12 +452,24 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
    recapturing onto its promotion rank also passes conservatively.
    This estimates a least-attacker exchange, not the value of a tactical move. */
 i16 see_ge(Pos *p, u16 m, i16 threshold) {
+    i16 from = mfrom(m), pc = p->board[from];
+    if (mfl(m) != 0 || TY(pc) == 6) {
+        PCOUNT(c_see);
+        MAME_MARK(0x60);
+        MAME_MARK(0x61);
+        return 1;
+    }
+    {
+        i16 to = mto(m);
+        return see_ge_ordinary(p, threshold, from, to, pc, p->board[to]);
+    }
+}
+
+i16 see_ge_ordinary(Pos *p, i16 threshold, i16 from, i16 to, i16 pc, i16 cap) {
     i16 squares[32], pieces[32];
-    i16 from = mfrom(m), to = mto(m), pc = p->board[from];
-    i16 cap = p->board[to], balance, side, result = 1, n = 1;
+    i16 balance, side, result = 1, n = 1;
     PCOUNT(c_see);
     MAME_MARK(0x60);
-    if (mfl(m) != 0 || TY(pc) == 6) { MAME_MARK(0x61); return 1; }
     balance = mval[TY(cap)] - threshold;
     if (balance < 0) { MAME_MARK(0x61); return 0; }
     balance = mval[TY(pc)] - balance;
@@ -697,11 +724,12 @@ i16 gen_moves(Pos *p, u16 *list) {
 /* staged move generator                                              */
 /* ------------------------------------------------------------------ */
 
-#define MG_TT      0   /* transposition-table move (empty for now) */
+#define MG_TT      0   /* transposition-table move */
 #define MG_CAPS    1   /* captures/promotions, MVV-LVA selection */
 #define MG_KILLERS 2   /* two quiet killers */
-#define MG_QUIETS  3   /* remaining quiets (as generated) */
-#define MG_DONE    4
+#define MG_LATE_CAPS 3 /* SEE-losing captures deferred behind killers */
+#define MG_QUIETS  4   /* remaining quiets (as generated) */
+#define MG_DONE    5
 
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
@@ -711,6 +739,7 @@ i16 gen_moves(Pos *p, u16 *list) {
    buffer or the mval*16 arithmetic on every selection pass. */
 static i16 mvv_tab[8][8];
 u8 king_line[256];
+i8 king_ray_stride[256];
 
 static void mvv_build(void) {
     i16 v, a;
@@ -725,15 +754,29 @@ static void king_line_build(void) {
        path.  Valid 0x88-square differences span -119..119, so their u8
        encodings are unique and a single byte lookup is exact. */
     memset(king_line, 0, sizeof king_line);
+    memset(king_ray_stride, 0, sizeof king_ray_stride);
     for (k = 0; k < 128; k += ((k & 7) == 7) ? 9 : 1) {
         i16 kr = k >> 4, kf = k & 7;
         for (sq = 0; sq < 128; sq += ((sq & 7) == 7) ? 9 : 1) {
             i16 sr = sq >> 4, sf = sq & 7;
-            if (kr == sr || kf == sf || kr + kf == sr + sf || kr - kf == sr - sf)
-                king_line[(u8)(sq - k)] |= 1;
+            i16 delta = sq - k;
+            if (kr == sr || kf == sf)
+                king_line[(u8)delta] |= KING_RAY | KING_STRAIGHT;
+            if (kr + kf == sr + sf || kr - kf == sr - sf)
+                king_line[(u8)delta] |= KING_RAY | KING_DIAGONAL;
+            if (king_line[(u8)delta] & KING_RAY)
+                king_ray_stride[(u8)delta] = (i8)((sr > kr ? 32 : sr < kr ? -32 : 0) +
+                                                (sf > kf ? 2 : sf < kf ? -2 : 0));
             if (sq != k && sr - kr >= -1 && sr - kr <= 1 &&
                 sf - kf >= -1 && sf - kf <= 1)
-                king_line[(u8)(sq - k)] |= 2;
+                king_line[(u8)delta] |= KING_ADJACENT;
+            if (delta == 14 || delta == -14 || delta == 18 || delta == -18 ||
+                delta == 31 || delta == -31 || delta == 33 || delta == -33)
+                king_line[(u8)delta] |= KING_KNIGHT;
+            if (delta == -15 || delta == -17)
+                king_line[(u8)delta] |= KING_WHITE_PAWN;
+            if (delta == 15 || delta == 17)
+                king_line[(u8)delta] |= KING_BLACK_PAWN;
         }
     }
 }
@@ -756,7 +799,7 @@ static void king_line_build(void) {
 static i16 quiet_killer_ok(Pos *p, u16 m) {
     i16 from = mfrom(m), to = mto(m);
     i16 piece = p->board[from];
-    i16 pt, i, d, diff;
+    i16 pt;
 
     if (!piece) return 0;
     if (CO(piece) != (p->side ? 8 : 0)) return 0;   /* must be our piece */
@@ -766,43 +809,32 @@ static i16 quiet_killer_ok(Pos *p, u16 m) {
     pt = TY(piece);
     if (pt == 1) {
         i16 fwd = (piece == WP) ? 16 : -16;
-        if (to == from + fwd) return 1;
+        if (to == from + fwd)
+            return (to >> 4) != ((piece == WP) ? 7 : 0);
         if (to == from + 2 * fwd)
             return p->board[from + fwd] == EMPTY &&
                    ((piece == WP) ? ((from >> 4) == 1) : ((from >> 4) == 6));
         return 0;
     }
-    if (pt == 2) {
-        for (i = 0; i < 8; i++)
-            if (to == from + kn[i]) return 1;
-        return 0;
-    }
-    if (pt == 6) {
-        for (i = 0; i < 8; i++)
-            if (to == from + ki[i]) return 1;
-        return 0;
-    }
+    if (pt == 2) return (king_line[(u8)(to - from)] & KING_KNIGHT) != 0;
+    if (pt == 6) return (king_line[(u8)(to - from)] & KING_ADJACENT) != 0;
     if (pt == 3 || pt == 4 || pt == 5) {
-        const i16 *dirs;
-        i16 ndir;
-        if (pt == 3)      { dirs = bb; ndir = 4; }
-        else if (pt == 4) { dirs = rb; ndir = 4; }
-        else              { dirs = qd; ndir = 8; }
-        for (i = 0; i < ndir; i++) {
-            d = dirs[i];
-            for (diff = from + d; (diff & 0x88) == 0; diff += d) {
-                if (diff == to) return 1;
-                if (p->board[diff]) break;          /* blocked before reaching to */
-            }
-        }
+        i16 file_delta, step, square;
+        i16 mask = pt == 3 ? KING_DIAGONAL : pt == 4 ? KING_STRAIGHT : KING_RAY;
+        if (!(king_line[(u8)(to - from)] & mask)) return 0;
+        /* The destination is aligned and empty. Walk the one matching ray. */
+        file_delta = (to & 7) - (from & 7);
+        step = (to - from == file_delta) ? 0 : (to > from ? 16 : -16);
+        if (file_delta) step += file_delta > 0 ? 1 : -1;
+        for (square = from + step; square != to; square += step)
+            if (p->board[square]) return 0;
+        return 1;
     }
     return 0;
 }
 
-void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
-    (void)p;
+void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->list = movebuf[ply];
-    g->n = 0;
     g->idx = 0;
     g->stage = ttm ? MG_TT : MG_CAPS;   /* skip the TT stage when no ttm */
     g->ttm = ttm;
@@ -811,20 +843,22 @@ void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm
     g->cm = cm;
     g->fm = fm;
     g->caps_only = 0;
+    g->defer_losing = 0;
 }
 
-/* quiescence init: captures only (MVV-LVA), no killers/quiets */
-void mgen_init_q(Pos *p, MGen *g, i16 ply) {
-    (void)p;
+/* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
+void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     g->list = movebuf[ply];
-    g->n = 0;
     g->idx = 0;
     g->stage = MG_CAPS;
     g->ttm = 0;
-    g->k0 = g->k1 = 0;
-    g->cm = 0;
-    g->fm = 0;
-    g->caps_only = 1;
+    g->caps_only = !in_check;
+    g->defer_losing = 0;
+    /* Only evasions reach the killer and quiet stages. */
+    if (in_check) {
+        g->k0 = g->k1 = 0;
+        g->cm = g->fm = 0;
+    }
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -859,18 +893,24 @@ u16 next_move(Pos *p, MGen *g) {
 
     PCOUNT(c_nextmove);
 
-again:
     switch (g->stage) {
     case MG_TT:
         g->stage = MG_CAPS;
-        if (g->ttm) { PCOUNT(c_nm_tt); return g->ttm; }
-        goto again;
+        PCOUNT(c_nm_tt);
+        return g->ttm;
 
     case MG_CAPS:
-        if (g->idx == 0) g->n = gen_caps(p, g->list);
-        while (g->idx < g->n) {
+        if (g->idx == 0) g->capture_end = g->n = gen_caps(p, g->list);
+        while (g->idx < g->capture_end) {
+            /* A sole candidate needs no score when deferral is disabled. */
+            if (g->idx + 1 == g->capture_end && !g->defer_losing) {
+                m = g->list[g->idx];
+                if (m == g->ttm) break;
+                g->idx++;
+                return m;
+            }
             best = -1; bscore = -32000;
-            for (i = g->idx; i < g->n; i++) {
+            for (i = g->idx; i < g->capture_end; i++) {
                 u16 mv = g->list[i];
                 i16 s;
                 if (mv == g->ttm) continue;               /* already tried */
@@ -879,28 +919,52 @@ again:
                 if (s > bscore) { bscore = s; best = i; }
             }
             if (best < 0) break;
-            m = g->list[best]; g->list[best] = g->list[g->idx]; g->list[g->idx] = m;
+            m = g->list[best];
+            if (g->defer_losing && mfl(m) == 0) {
+                i16 from = mfrom(m), to = mto(m);
+                i16 pc = p->board[from], cap = p->board[to];
+                i16 attacker = TY(pc);
+                if (attacker != 6 && attacker > TY(cap) &&
+                    !see_ge_ordinary(p, 0, from, to, pc, cap)) {
+                    /* Pack from the end so we can return the deferred moves
+                       in selection order without a second scoring pass. */
+                    g->capture_end--;
+                    g->list[best] = g->list[g->capture_end];
+                    g->list[g->capture_end] = m;
+                    continue;
+                }
+            }
+            g->list[best] = g->list[g->idx]; g->list[g->idx] = m;
             g->idx++;
             return m;
         }
         if (g->caps_only) { g->stage = MG_DONE; return 0; }   /* quiescence */
         g->stage = MG_KILLERS; g->idx = 0;
-        goto again;
+        /* fall through */
 
     case MG_KILLERS:
-        if (g->idx < 2) {
+        while (g->idx < 2) {
             u16 k = (g->idx == 0) ? g->k0 : g->k1;
             g->idx++;
             if (k && k != g->ttm) {
                 PCOUNT(c_nm_killer);
                 if (quiet_killer_ok(p, k)) return k;
             }
-            goto again;
+        }
+        if (g->capture_end < g->n) {
+            g->stage = MG_LATE_CAPS; g->idx = g->n;
+            return g->list[--g->idx];
         }
         g->stage = MG_QUIETS; g->idx = 0;
-        goto again;
+        goto quiets;
+
+    case MG_LATE_CAPS:
+        if (g->idx > g->capture_end) return g->list[--g->idx];
+        g->stage = MG_QUIETS; g->idx = 0;
+        /* fall through */
 
     case MG_QUIETS:
+quiets:
         if (g->idx == 0) {
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
@@ -950,7 +1014,7 @@ static int moveset_check(Pos *p) {
     i16 bad = 0;
 
     n = gen_moves(p, all);
-    mgen_init(p, &mg, 0, 0, 0, 0, 0, 0);
+    mgen_init(&mg, 0, 0, 0, 0, 0, 0);
     while ((m = next_move(p, &mg)) != 0) got[na++] = m;
 
     printf("gen_moves=%d next_move=%d\n", n, na);

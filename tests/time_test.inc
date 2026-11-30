@@ -13,8 +13,7 @@ static void tm_check(i16 ok, const char *name) {
 
 static void tm_prepare(Pos *p, const char *fen) {
     parse_fen(p, fen);
-    memset(killers, 0, sizeof killers);
-    memset(qhist, 0, sizeof qhist);
+    search_clear_ordering();
     tt_clear();
     g_sigs_n = 0;
     stop_now = 0;
@@ -32,15 +31,15 @@ int time_selftest(void) {
     post_on = 0;
     time_test_fake_clock = 1;
     time_limits_ms(7200000L, 40, 0, &soft, &hard);
-    tm_check(soft == 90000L && hard == 270000L, "2h/40 allocation");
+    tm_check(soft == 90000L && hard == 315000L, "2h/40 allocation");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
     time_limits_ms(1000, 40, 2000, &soft, &hard);
     tm_check(soft == 485 && hard == 970, "increment cannot exceed bank");
     time_limits_ms(1000, 40, 0, &soft, &hard);
-    tm_check(soft == 12 && hard == 37, "short control");
+    tm_check(soft == 12 && hard == 43, "short control");
     time_limits_ms(1000, 0, -1, &soft, &hard);
-    tm_check(soft == 12 && hard == 37, "sudden death horizon");
+    tm_check(soft == 12 && hard == 43, "sudden death horizon");
     time_limits_ms(7200000L, 40, 2147483647L, &soft, &hard);
     tm_check(soft == 3599985L && hard == 7199970L, "large increment does not wrap");
     for (i = -1; i <= 100; ++i) {
@@ -110,20 +109,26 @@ int time_selftest(void) {
         }
     }
 
-    /* A target reached inside a failed aspiration pass must not publish a
-       partial depth. Exercise all bench positions against a full depth 2. */
+    /* The soft target is reached at depth 2. A changed best move earns one
+       more complete depth, including any aspiration retries. */
     for (i = 0; i < BENCH_N; ++i) {
+        i16 expected_depth = 2;
         tm_prepare(&p, bench_fens[i]);
-        think(&p, 1);
+        first = think(&p, 1);
         first_nodes = vtotal_nodes;
         tm_prepare(&p, bench_fens[i]);
         full = think(&p, 2);
+        if (first && full && first != full) {
+            expected_depth = 3;
+            tm_prepare(&p, bench_fens[i]);
+            full = think(&p, expected_depth);
+        }
         tm_prepare(&p, bench_fens[i]);
         soft_deadline = (clock_t)(first_nodes + 1);
         deadline = (clock_t)10000000L;
         m = think(&p, 4);
-        tm_check(time_test_depth == 2 && m == full && !stop_now,
-                 "soft target preserves full depth and aspiration retries");
+        tm_check(time_test_depth == expected_depth && m == full && !stop_now,
+                 "soft target allows one extra depth after a best-move change");
     }
 
 #ifdef VCLOCK

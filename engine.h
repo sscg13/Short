@@ -107,6 +107,8 @@ typedef struct {
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 caps_only;    /* stop after the captures stage (quiescence) */
+    i16 defer_losing; /* try killers before selected SEE-losing captures */
+    i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
 
 #define MAXPLY 32         /* killers[] rows; movebuf rows cover ply 0..MAXPLY-1 */
@@ -176,6 +178,8 @@ extern i32 c_isattacked;    /* is_attacked entry */
 extern i32 c_rep_scan, c_rep_upscan, c_rep_lookup;
 extern i32 c_possig;        /* pos_sig entry */
 extern i32 c_see, c_see_step; /* SEE entry / least-attacker scan */
+extern i32 c_lmp_probe;     /* board-only legality and check probe */
+extern i32 c_see_probe;     /* board-only check after a failed shallow PVS SEE */
 extern i32 c_tt_probe;      /* transposition-table probe entry */
 extern i32 c_tt_store;      /* transposition-table store entry */
 extern i32 c_tt_eval;       /* eager static-eval store attempts */
@@ -247,6 +251,7 @@ u32 timing_bios_ticks(void);         /* BIOS tick count (DOS calibration only) *
 
 /* ---- search.c ---- */
 void do_make(Pos *p, u16 m, Undo *u);
+void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u);
 void undo_move(Pos *p, u16 m, Undo *u);
 i16 nm_make(Pos *p);            /* expire EP, flip side/key; return saved EP */
 void nm_undo(Pos *p, i16 ep);    /* restore the EP returned by matching make */
@@ -262,14 +267,24 @@ i16 is_attacked_lines_c(Pos *p, i16 sq, i16 by);
 int attack_selftest(void);
 #endif
 i16 see_ge(Pos *p, u16 m, i16 threshold);
+/* Squares and piece codes for an ordinary non-king move on the current board. */
+i16 see_ge_ordinary(Pos *p, i16 threshold, i16 from, i16 to, i16 pc, i16 cap);
 /* A move can expose its own king only when its from-square shares a rank,
    file, or diagonal with that king.  The relation depends solely on the
    signed 0x88-square difference; the valid range (-119..119) has no aliases
    when cast to u8.  Keep this lookup inline in the search hot path: the old
    out-of-module helper compiled to a 71-byte far routine on 16-bit Watcom. */
 extern u8 king_line[256];
-#define sq_on_king_line(p, sq, s) \
-    (king_line[(u8)((sq) - (p)->ks[(s)])] != 0)
+extern i8 king_ray_stride[256]; /* signed byte stride on the word board */
+enum {
+    KING_RAY = 1,
+    KING_ADJACENT = 2, /* also tested by attack_opt.asm */
+    KING_KNIGHT = 4,
+    KING_DIAGONAL = 8,
+    KING_STRAIGHT = 16,
+    KING_WHITE_PAWN = 32,
+    KING_BLACK_PAWN = 64
+};
 i16 gen_moves(Pos *p, u16 *list);
 #ifdef ASM_GENCAPS
 /* -AsmGenCaps builds: hand-written capture generator (gen_opt.asm).  The move
@@ -287,6 +302,7 @@ Sig pos_sig(Pos *p);
 u16 repetition_move(Pos *p, Sig target);
 void search_root(Pos *p, i16 maxdepth);
 u16 think(Pos *p, i16 maxdepth);
+u16 think_banked(Pos *p, i16 maxdepth, i16 banked);
 void search_clear_ordering(void);  /* clear killers and quiet history on game/position reset */
 
 /* quiet-history move-ordering table. Indexed by side to move (2), moving
@@ -296,7 +312,7 @@ void search_clear_ordering(void);  /* clear killers and quiet history on game/po
    fast near data - and at 72% DGROUP there is room. Values are bonus/penalty
    sums clamped to +-QH_MAX; the -32000 selection sentinel in next_move stays
    strictly below any stored value so no valid quiet is ever skipped. */
-#define QH_MAX 30000
+#define QH_MAX 512
 extern i16 qhist[2][6][64];
 #define CM_BONUS (QH_MAX + 2)     /* ranks the counter move first among quiets */
 #define FM_BONUS (QH_MAX + 1)     /* and the follow-up move second */
@@ -376,7 +392,7 @@ int mem_probe(void);
    One far 64 KB table on the 16-bit target (4096 x 16-byte entries), plain
    array on gcc. Probe/store keyed on the full Pos.sig; see tt.c. */
 enum { TT_EXACT = 0, TT_LOWER = 1, TT_UPPER = 2, TT_NONE = 3 };
-/* Probe returns the selected slot even on a miss, for an eager eval write.
+/* Probe returns the selected slot even on a miss, for later writes.
    Eval validity is independent of the search bound/depth. */
 typedef struct {
     u16 move;
@@ -386,8 +402,11 @@ typedef struct {
     i16 eval_valid;
 } TTData;
 void tt_clear(void);                                    /* empty the table */
+void tt_new_search(void);                               /* advance the game-search generation */
 i16 tt_probe(Pos *p, i16 ply, TTData *data);             /* 1 = hit */
 void tt_store_eval(Pos *p, u16 slot, Score eval);
+void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
+                   i16 ply, Score eval, i16 eval_valid);
 void tt_store(Pos *p, u16 move, i16 depth, Score score, i16 flag, i16 ply,
               Score eval, i16 eval_valid);
 
@@ -408,7 +427,7 @@ void vclock_set_khz(i32 khz);
 void vclock_set_enabled(const char *val);
 void vclock_newgame(void);              /* reset the period clock for a new game */
 void vclock_reset(void);                /* reset per-move state + counters before a move */
-/* Common allocation: soft = half the normal slice, hard = 1.5x the slice,
+/* Common allocation: soft = half the normal slice, hard = 1.75x the slice,
    bounded by the bank minus reserve. The last move can use that whole bank. */
 void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
                     i32 *soft_ms, i32 *hard_ms);
@@ -430,8 +449,8 @@ Score evaluate(Pos *p);
 void zob_init(void);              /* one-time Zobrist key tables (dedicated init) */
 i16 gen_caps(Pos *p, u16 *list);
 i16 gen_quiets(Pos *p, u16 *list);
-void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
-void mgen_init_q(Pos *p, MGen *g, i16 ply);   /* captures only (quiescence) */
+void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
+void mgen_init_q(MGen *g, i16 ply, i16 in_check);  /* captures and, if checked, quiet evasions */
 u16 next_move(Pos *p, MGen *g);
 
 #endif

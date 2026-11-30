@@ -195,11 +195,11 @@ int see_selftest(void) {
     nnue_enabled = 0; stop_now = 0; deadline = 0; vtime_mode = 0; g_sigs_n = 0;
     parse_fen(&p, see_cases[1].fen); before = p;
     c_qnodes = c_see = 0;     /* PROFILE alone does not reset these in vclock_reset. */
-    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1);
+    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1, 1);
     if (c_qnodes != 1 || !c_see || rep_n || memcmp(&p,&before,sizeof p)) ++fails;
     parse_fen(&p,"7k/8/8/8/8/2p5/1p6/KQ6 w - - 0 1"); before = p;
     c_qnodes = c_see = 0;
-    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1);
+    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1, 1);
     if (c_see || c_qnodes < 2 || rep_n || memcmp(&p,&before,sizeof p)) ++fails;
 #endif
 #if defined(PROFILE) || defined(VCLOCK)
@@ -222,7 +222,7 @@ int see_selftest(void) {
             parse_fen(&p,horizon_fens[fixture]); before = p;
             tt_clear(); tt_store(&p,0,10,10000,TT_EXACT,0,0,0);
             rep_reset(); vclock_reset(); nodes_search = 0;
-            expected = qsearch(&p,-INF,INF,0,0,MAX_QDEPTH);
+            expected = qsearch(&p, -INF, INF, 0, 0, MAX_QDEPTH, 1);
             expected_nodes = nodes_search;
             for (hd = -1; hd <= 0; ++hd) for (nt = NODE_PV; nt <= NODE_ALL; ++nt) {
                 rep_reset(); vclock_reset(); nodes_search = 0;
@@ -253,7 +253,8 @@ int see_selftest(void) {
         for (nt = NODE_PV; nt <= NODE_ALL; ++nt) {
             rep_reset(); tt_clear(); nodes_search = 0;
             memset(killers,0,sizeof killers); memset(qhist,0,sizeof qhist);
-            tt_store(&p,MK(0x02,0x01,0,0),0,0,TT_UPPER,0,0,0);
+            /* Keep the static deficit small enough to reach the SEE path. */
+            tt_store(&p,MK(0x02,0x01,0,0),0,0,TT_UPPER,0,1400,1);
             st_pvs_tries = st_pvs_prunes = st_pvs_checks_kept = 0;
             score = alphabeta(&p,1,1500,1501,1,0,(NodeType)nt);
             if ((nt == NODE_PV ? st_pvs_tries != 0 :
@@ -280,6 +281,48 @@ int see_selftest(void) {
     rep_reset(); tt_clear(); st_pvs_tries = 0;
     if (alphabeta(&p,1,1500,1501,1,0,NODE_CUT) != -(MATE - 1) || st_pvs_tries || rep_n ||
         memcmp(&p,&before,sizeof p)) ++fails;
+    /* Full make covers pins, discovered checks, direct pawn and knight checks,
+       and ordinary moves with castling and EP state to restore. */
+    {
+        static const char *probe_fens[] = {
+            "4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1",
+            "k7/8/8/8/8/8/K7/R7 w - - 0 1",
+            "8/8/5k2/8/4P3/8/8/K7 w - - 0 1",
+            "7k/8/8/4p3/8/5K2/8/8 b - - 0 1",
+            "8/7k/8/8/6N1/8/8/K7 w - - 0 1",
+            "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1"
+        };
+        i16 f, j, seen[3] = {0, 0, 0};
+        u16 *moves = movebuf[0];
+        for (f = 0; f < (i16)(sizeof probe_fens / sizeof probe_fens[0]); f++) {
+            i16 n, us;
+            parse_fen(&p, probe_fens[f]); before = p;
+            us = p.side;
+            n = gen_moves(&p, moves);
+            for (j = 0; j < n; j++) {
+                Undo u;
+                i16 actual, expected;
+                u16 m = moves[j];
+                if (mfl(m)) continue;
+                actual = pruning_probe(&p, m, p.board[mfrom(m)], p.board[mto(m)]);
+                if (memcmp(&p, &before, sizeof p)) {
+                    ++fails;
+                    p = before;
+                }
+                do_make(&p, m, &u);
+                expected = is_attacked(&p, p.ks[us], us ^ 1) ? -1 :
+                           is_attacked(&p, p.ks[us ^ 1], us);
+                undo_move(&p, m, &u);
+                seen[expected + 1]++;
+                if (actual != expected) {
+                    printf("Pruning probe differs from full make: fixture=%d move=%04X\n",
+                           f, (unsigned)m);
+                    ++fails;
+                }
+            }
+        }
+        if (!seen[0] || !seen[1] || !seen[2]) ++fails;
+    }
     nnue_enabled = old_enabled; nnue_active = old_active;
     printf("SEE selftest: fixtures=%d oracle=%ld threshold=%ld restoration=%ld failures=%d\n",
            (int)(1+2*sizeof see_cases/sizeof see_cases[0]),(long)oracle_cases,

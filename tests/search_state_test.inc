@@ -34,6 +34,10 @@ static int search_state_selftest(void) {
         "rnbqkbnr/ppp1pppp/8/8/4p3/3B4/PPPP1PPP/RNBQK1NR w KQkq - 0 3",
         "rnbqk1nr/pppp1ppp/3b4/4P3/8/8/PPP1PPPP/RNBQKBNR b KQkq - 0 3"
     };
+    static const char *promotion_fens[] = {
+        "4k3/3P4/8/8/8/8/8/4K3 w - - 0 1",
+        "4k3/8/8/8/8/8/3p4/4K3 b - - 0 1"
+    };
     static Pos p, original, passed;
     MGen mg;
     Undo u;
@@ -98,7 +102,7 @@ static int search_state_selftest(void) {
                      "pawn killer requires start rank and empty path/destination");
             for (slot = 0; slot < 2; slot++) {
                 n = gen_moves(&p, st_all); na = 0;
-                mgen_init(&p, &mg, 0, slot ? 0 : candidate, slot ? candidate : 0, 0, 0, 0);
+                mgen_init(&mg, 0, slot ? 0 : candidate, slot ? candidate : 0, 0, 0, 0);
                 while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
                 st_check(na == n && m == 0, "killer picker move count equals generator");
                 for (i = 0; i < n; i++) {
@@ -108,6 +112,96 @@ static int search_state_selftest(void) {
                 }
             }
         }
+    }
+    {
+        u16 winning = MK(0x26, 0x17, 0, 0);   /* h2xg3 */
+        u16 losing = MK(0x43, 0x33, 0, 0);    /* Qd4xd5, met by ...Rxd5 */
+        u16 killer = MK(0x07, 0x06, 0, 0);    /* Kg1-h1 */
+        parse_fen(&p, "k2r4/8/8/3p4/3Q4/6p1/7P/6K1 w - - 0 1");
+        st_check(see_ge(&p, winning, 0) && !see_ge(&p, losing, 0),
+                 "capture deferral test has both SEE outcomes");
+        n = gen_moves(&p, st_all);
+        mgen_init(&mg, 0, killer, 0, 0, 0, 0);
+        mg.defer_losing = 1;
+        na = 0;
+        while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
+        st_check(na >= 3 && st_got[0] == winning && st_got[1] == killer &&
+                 st_got[2] == losing, "picker defers only the losing capture behind the killer");
+        st_check(na == n && m == 0, "capture deferral preserves move count");
+        for (i = 0; i < n; i++) {
+            j = 0;
+            for (k = 0; k < na; k++) if (st_got[k] == st_all[i]) j++;
+            st_check(j == 1, "capture deferral yields each generated move once");
+        }
+    }
+    /* The last capture can be returned directly unless it was the TT move. */
+    parse_fen(&p, "k7/8/8/3p4/4P3/8/8/7K w - - 0 1");
+    candidate = MK(0x43, 0x34, 0, 0);
+    mgen_init_q(&mg, 0, 0);
+    m = next_move(&p, &mg);
+    st_check(m == candidate && !next_move(&p, &mg), "qsearch yields the sole capture once");
+    mgen_init(&mg, 0, 0, 0, candidate, 0, 0);
+    st_check(next_move(&p, &mg) == candidate, "sole capture can be the TT move");
+    n = 0;
+    while ((m = next_move(&p, &mg)) != 0) {
+        if (m == candidate) n++;
+    }
+    st_check(n == 0, "capture stage skips the already returned TT move");
+
+    /* A former rook killer can match a pawn push only with a promotion. */
+    for (c = 0; c < 2; c++) {
+        i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;
+        parse_fen(&p, promotion_fens[c]);
+        candidate = MK(to, from, 0, 0);
+        st_check(!quiet_killer_ok(&p, candidate), "pawn killer requires promotion on the last rank");
+        mgen_init(&mg, 0, candidate, 0, 0, 0, 0);
+        n = 0;
+        while ((m = next_move(&p, &mg)) != 0) {
+            if (mfrom(m) == from && mto(m) == to) {
+                st_check(ispromo(m), "picker emits only promotions for the pawn push");
+                n++;
+            }
+        }
+        st_check(n == 4, "picker keeps all four promotions");
+    }
+    {
+        TTData hit;
+        u16 remembered = MK(0x30, 0x20, 0, 0);
+        u16 replacement = MK(0x31, 0x21, 0, 0);
+        /* The index mask discards these distinct high bits of the key. */
+        p.sig = 0x1000;
+        original.sig = 0x2000;
+        tt_clear();
+        tt_store(&p, 0, 8, 70, TT_EXACT, 0, 42, 1);
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval_valid &&
+                 hit.eval == 42, "TT preserves deeper recent collision");
+        tt_new_search();
+        st_check(!tt_probe(&original, 0, &hit), "TT collision misses");
+        tt_store_eval(&original, hit.slot, 12);
+        tt_store(&p, 0, 7, 30, TT_LOWER, 0, 0, 0);
+        tt_store(&original, 0, 5, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 && hit.eval == 42,
+                 "TT preserves searched result and refreshes its generation");
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&original, 0, &hit), "TT protects a recently probed result");
+        tt_new_search();
+        tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
+                 "TT ages a stale collision and discards its static eval");
+        tt_clear();
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 8, 20, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
+                 hit.depth == 8 && hit.score == 20 && hit.flag == TT_UPPER,
+                 "TT fail-low preserves the same-key move and updates the bound");
+        tt_store(&original, replacement, 9, 10, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == replacement,
+                 "TT fail-low on a colliding key stores its own move");
+        tt_store(&original, remembered, 9, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
+                 "TT lower bound replaces the same-key move");
+        tt_clear();
     }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);
