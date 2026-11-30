@@ -841,7 +841,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                depths. The depth-one deficit can lower the move threshold. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 captured = p->board[mto(m)];
-                if (captured == EMPTY && lmp_after &&
+                /* A quiet reply that cut off this context still gets its
+                   ordinary SEE check even after the late-move limit. */
+                if (captured == EMPTY && lmp_after && m != mg.cm && m != mg.fm &&
                     (move_count >= lmp_after ||
                      (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);

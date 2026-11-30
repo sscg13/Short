@@ -511,13 +511,13 @@ i32 vclock_est_nps(i32 nodes) {
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   26525
+#define VCLOCK_CAL_NODES   26533
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    21424,  /* 80286 */
-    69127,  /* 8088 */
-    59901,  /* 8086 */
-    34030,  /* 80186 */
+    21435,  /* 80286 */
+    69155,  /* 8088 */
+    59928,  /* 8086 */
+    34043,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
