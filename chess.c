@@ -393,6 +393,7 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
     i16 i, from, pc, type, best = -1, value = 1000;
     i16 col = side ? 8 : 0, pawn = side ? BP : WP;
     i16 back = side ? 16 : -16;
+    const u8 *board_bytes = (const u8 *)&p->board;
     PCOUNT(c_see_step);
     from = to + back - 1;
     if (!(from & 0x88) && p->board[from] == pawn && see_legal(p, from, to, side))
@@ -416,14 +417,23 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
     SEE_KN(33)
 #undef SEE_KN
     for (i = 0; i < 8; ++i) {
-        from = to + qd[i];
-        while (!(from & 0x88) && !p->board[from]) from += qd[i];
-        if (from & 0x88) continue;
-        pc = p->board[from]; type = TY(pc);
+        i16 step = 2 * qd[i], offset = 2 * to + step;
+        /* The board has word entries, so the byte walk doubles both the
+           ray stride and the 0x88 off-board mask. */
+        pc = EMPTY;
+        while (!(offset & 0x110)) {
+            pc = *(const i16 *)(board_bytes + offset);
+            if (pc) break;
+            offset += step;
+        }
+        if (pc == EMPTY) continue;
+        type = TY(pc);
         if (CO(pc) != col || type < 3 || type > 5) continue;
         if (type != 5 && type != ((qd[i] == -16 || qd[i] == -1 ||
                                   qd[i] == 1 || qd[i] == 16) ? 4 : 3)) continue;
-        if (mval[type] < value && see_legal(p, from, to, side)) {
+        if (mval[type] >= value) continue;
+        from = offset >> 1;
+        if (see_legal(p, from, to, side)) {
             best = from; value = mval[type];
         }
     }

@@ -323,13 +323,16 @@ static const RepCost rep_cost[4] = {
    80186 step is (4207 - 567) / 1.002 = 3,633 and the other CPUs keep their old
    step ratio (x0.7694). Entry stays at the measured prologue. The 80186 is
    measured; the others cannot run the markers, so they scale by ratio, the
-   same rule the att/gc rows use. See artifacts/vclock-fit-2026-11-09. */
+   same rule the att/gc rows use. See artifacts/vclock-fit-2026-11-09.
+   The doubled-offset slider walk saves 357/874/797/502 cycles
+   per scan in CPU table order. The 80186 value uses SEE markers.
+   The other values use the depth-four whole-search delta. */
 typedef struct { i32 entry, step; } SeeCost;
 static const SeeCost see_cost[4] = {
-    {  419,  2151 }, /* 80286: measured entry / scan scaled from 80186 */
-    { 1290,  6617 }, /* 8088: measured entry / scan scaled from 80186 */
-    { 1053,  5893 }, /* 8086: measured entry / scan scaled from 80186 */
-    {  567,  3633 }, /* 80186: measured entry / measured in-situ scan */
+    {  419,  1794 }, /* 80286: measured entry / scan scaled from 80186 */
+    { 1290,  5743 }, /* 8088: measured entry / scan scaled from 80186 */
+    { 1053,  5096 }, /* 8086: measured entry / scan scaled from 80186 */
+    {  567,  3131 }, /* 80186: measured entry / measured in-situ scan */
 };
 
 /* Move ordering, split out of the rn/rm residual on 2026-11-09. Steps are the
@@ -563,10 +566,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   27686
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    20640,  /* 80286 */
-    66552,  /* 8088 */
-    57794,  /* 8086 */
-    32863,  /* 80186 */
+    20432,  /* 80286 */
+    66049,  /* 8088 */
+    57337,  /* 8086 */
+    32574,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
