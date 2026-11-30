@@ -1105,7 +1105,7 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think_banked(Pos *p, i16 maxdepth, i32 banked_soft_ms) {
     i16 d, i;
     i16 extra_depth_available = 1;
 #ifdef DBG_LOG
@@ -1116,6 +1116,10 @@ u16 think(Pos *p, i16 maxdepth) {
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
     clock_t t0 = vtime_mode ? 0 : engine_clock();
+    i32 early_soft_ms = banked_soft_ms - banked_soft_ms / 4;
+    clock_t early_deadline = 0;
+    if (banked_soft_ms >= 4 && !vtime_mode)
+        early_deadline = soft_deadline - ms_ticks(banked_soft_ms / 4);
 #ifdef TIME_TEST
     time_test_depth = 0;
 #endif
@@ -1137,6 +1141,7 @@ u16 think(Pos *p, i16 maxdepth) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
         u16 bm = 0;
         u16 previous_move = bestm;
+        Score previous_score = prev;
         u16 fail_high_move = 0;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
@@ -1224,6 +1229,13 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
+        /* Bank time when the same move held a substantial advantage
+           through two completed depths. */
+        if (banked_soft_ms >= 4 && d >= 5 && bm && bm == previous_move &&
+            previous_score >= 200 && previous_score < MATE - MAXPLY &&
+            bsc >= 200 && bsc < MATE - MAXPLY &&
+            (vtime_mode ? vclock_elapsed_ms() >= early_soft_ms :
+             search_clock() >= early_deadline)) break;
         /* At the soft deadline, a new best move can earn one more depth.
            The hard limit still stops the search within that depth. */
         if (vtime_mode ? vclock_soft_hit() :
@@ -1247,6 +1259,10 @@ u16 think(Pos *p, i16 maxdepth) {
     }
     nnue_active = 0;
     return bestm;
+}
+
+u16 think(Pos *p, i16 maxdepth) {
+    return think_banked(p, maxdepth, 0);
 }
 
 /* ------------------------------------------------------------------ */
