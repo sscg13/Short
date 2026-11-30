@@ -1315,7 +1315,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 break;
             if (bm == previous_move &&
                 !(banked && d >= 5 && root_best_effort > 0 &&
-                  root_best_effort <= (nodes_search - root_attempt_start) / 3))
+                  root_best_effort <= (nodes_search - root_attempt_start) / 4))
                 break;
             extra_depth_available = 0;
         }
