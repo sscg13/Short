@@ -828,6 +828,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
     {
         i16 first = 1;                     /* PVS: first legal move gets the full window */
+        i16 quiet_seen = 0;
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
@@ -893,6 +894,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                              !is_attacked(p, p->ks[us], p->side);
             if (legal_move) {
                 i16 history_depth = depth;
+                i16 quiet = flags == 0 && u.cap == EMPTY;
                 legal = 1;
                 move_count++;
                 /* En passant already resets the clock as a pawn move. */
@@ -919,9 +921,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        (artifacts/pv-lmr-2026-11-11/REPORT.md). A reduced search that beats
                        alpha is re-searched at full depth. */
                     i16 new_depth = depth - 1;
-                    /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
+                    /* Captures can push the first quiet past the move-count gate.
+                       Give that quiet a full-depth scout. */
                     if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
-                        flags == 0 && u.cap == EMPTY) {
+                        quiet && quiet_seen) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         /* A quiet reply that cut off this context before
@@ -943,6 +946,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
+                quiet_seen |= quiet;
                 if (!ply) root_score[root_index - 1] = score;
                 if (score > best) {
                     best = score;
@@ -960,7 +964,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* killer + history: a true quiet (no promo/ep/castle flag, empty
                        target) that caused the cutoff gets a depth^2 bonus; the deeper
                        the cutoff, the more reliable the move, so it dominates. */
-                    if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
+                    if (ply && !stop_now && quiet) {
                         i16 dd = depth * depth;
                         if (m != killers[ply][0]) {  /* a move already in killer slot 0 must
                                                         not be duplicated into slot 1 - the
@@ -981,7 +985,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
-                    if (!stop_now && flags == 0 && u.cap == EMPTY)
+                    if (!stop_now && quiet)
                         qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
                 }
             } else {
