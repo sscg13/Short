@@ -1011,6 +1011,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     return best;
 }
 
+/* Give a rising root score more room before a fail-high retry. */
+#define ASP_HIGH_EXTRA 10
+
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
@@ -1027,7 +1030,7 @@ void search_root(Pos *p, i16 maxdepth) {
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
             asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_hi = prev + delta + ASP_HIGH_EXTRA;
         }
         nodes_search = 0;
         t0 = engine_clock();
@@ -1145,7 +1148,7 @@ u16 think(Pos *p, i16 maxdepth) {
         if (node_limit && cum >= node_limit) break;     /* `go nodes`: spent */
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
             asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_hi = prev + delta + ASP_HIGH_EXTRA;
         }
         nodes_search = 0;
         node_cap = node_limit ? node_limit - cum : 0;
@@ -1340,7 +1343,7 @@ int bench(int depth) {
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
                 asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_hi = prev + delta + ASP_HIGH_EXTRA;
             }
             nodes_search = 0;
             rep_reset();
@@ -1484,7 +1487,7 @@ int profile(int depth) {
             i16 delta = ASP_DELTA;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
                 asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_hi = prev + delta + ASP_HIGH_EXTRA;
             }
             nodes_search = 0;
             rep_reset();
