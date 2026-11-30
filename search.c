@@ -568,22 +568,24 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
                                                     (cleared before the early returns so a
                                                     direct child can't copy stale lines) */
     if (stop_now) return evaluate(p);
-    if (qd <= 0) return evaluate(p);             /* ply budget spent: static eval */
+    if (qd < 0) return evaluate(p);              /* final evasion already searched */
     if (ply >= MAXPLY - 4) return evaluate(p);   /* stay clear of movebuf aux rows */
+    us = p->side;
+    in_check = is_attacked(p, p->ks[us], us ^ 1);
+    /* At the ordinary horizon, search one more ply only to answer check. */
+    if (qd == 0 && !in_check) return evaluate(p);
     if (half >= MAX_HALF) {
         /* Fifty-move draw, unless the position is checkmate: mate ends the
            game even at the limit (FIDE 9.6.2), so a checked node needs a legal
            evasion before it may score 0. Not in check: the draw stands, and a
            stalemate is a draw too. */
-        if (!is_attacked(p, p->ks[p->side], p->side ^ 1) || any_legal(p, ply))
+        if (!in_check || any_legal(p, ply))
             return 0;
         return -(MATE - ply);
     }
     /* No repetition check here: captures (every non-evasion move) reset the
        halfmove clock, and the horizon position itself is checked in alphabeta
        before this call, which also carries the draw floor into the return. */
-    us = p->side;
-    in_check = is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
         Score stand = evaluate(p);
         /* Return the fail-soft cutoff before initializing the move-loop best. */
