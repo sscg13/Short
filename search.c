@@ -735,9 +735,17 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        best = 0 is not visible to qsearch (it searches captures only and cannot
        move into the repeat), so the floor is applied to its return here. */
     if (depth <= 0) {
-        Score _r = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, 1);
+        u16 last = ply ? path_move[ply - 1] : 0;
+        i16 check_possible = 1;
+        Score score;
+        if (last && mfl(last) == 0 && ply < MAXPLY - 4) {
+            i16 king = p->ks[p->side];
+            check_possible = MAY_GIVE_CHECK(mfrom(last), mto(last),
+                                            path_pc[ply - 1], king);
+        }
+        score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible);
         if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
-        return _r > best ? _r : best;
+        return score > best ? score : best;
     }
 
     /* Transposition table (non-root only). */
