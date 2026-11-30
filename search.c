@@ -419,14 +419,15 @@ static const u8 check_square[64] = {
 
 /* With the king initially safe, an ordinary non-king move can only expose
    an attack along the ray through its source square. */
-static i16 king_ray_attacked(Pos *p, i16 king, i16 step, i16 by) {
-    i16 sq;
+static i16 king_ray_attacked(Pos *p, i16 king, i16 stride, i16 by) {
+    const u8 *board_bytes = (const u8 *)&p->board;
+    i16 offset;
     /* Diagnostic FENs can omit the king. Keep the general detector there. */
     if (king & 0x88) return is_attacked(p, king, by);
-    for (sq = king + step; !(sq & 0x88); sq += step) {
-        i16 pc = p->board[sq];
+    for (offset = 2 * king + stride; !(offset & 0x110); offset += stride) {
+        i16 pc = *(const i16 *)(board_bytes + offset);
         if (pc) {
-            i16 slider = (step == 1 || step == -1 || step == 16 || step == -16) ? 4 : 3;
+            i16 slider = (stride == 2 || stride == -2 || stride == 32 || stride == -32) ? 4 : 3;
             return CO(pc) == (by << 3) && (TY(pc) == 5 || TY(pc) == slider);
         }
     }
@@ -438,15 +439,15 @@ static i16 king_ray_attacked(Pos *p, i16 king, i16 step, i16 by) {
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     i16 from = mfrom(m), to = mto(m), us = p->side, them = us ^ 1;
     i16 king = p->ks[us], target = p->ks[them], king_move = TY(pc) == 6;
-    i16 step = king_ray[(u8)(from - king)];
-    i16 legal = !king_move && !step;
+    i16 stride = king_ray_stride[(u8)(from - king)];
+    i16 legal = !king_move && !stride;
     i16 can_check = MAY_GIVE_CHECK(from, to, pc, target);
     i16 result = -1;
     if (legal && !can_check) return 0;
     p->board[from] = EMPTY;
     p->board[to] = pc;
     if (legal || !(king_move ? is_attacked(p, to, them) :
-                               king_ray_attacked(p, king, step, them))) {
+                               king_ray_attacked(p, king, stride, them))) {
         result = 0;
         if (can_check) {
             /* The attack detector reads the attacking side's king square. */
@@ -656,8 +657,8 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         if (in_check || pt == 6 || (m & 0xF000U) == ((u16)MF_EP << 12))
             illegal = is_attacked(p, p->ks[us], us ^ 1);
         else {
-            i16 king = p->ks[us], step = king_ray[(u8)(from - king)];
-            illegal = step && king_ray_attacked(p, king, step, us ^ 1);
+            i16 king = p->ks[us], stride = king_ray_stride[(u8)(from - king)];
+            illegal = stride && king_ray_attacked(p, king, stride, us ^ 1);
         }
         if (illegal) {
             undo_move(p, m, &u);
@@ -969,8 +970,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 if (in_check || TY(pc) == 6 || flags == ((u16)MF_EP << 12))
                     legal_move = !is_attacked(p, king, us ^ 1);
                 else {
-                    i16 step = king_ray[(u8)(from - king)];
-                    legal_move = !step || !king_ray_attacked(p, king, step, us ^ 1);
+                    i16 stride = king_ray_stride[(u8)(from - king)];
+                    legal_move = !stride || !king_ray_attacked(p, king, stride, us ^ 1);
                 }
             }
             if (legal_move) {

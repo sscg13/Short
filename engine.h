@@ -275,7 +275,7 @@ i16 see_ge_ordinary(Pos *p, i16 threshold, i16 from, i16 to, i16 pc, i16 cap);
    when cast to u8.  Keep this lookup inline in the search hot path: the old
    out-of-module helper compiled to a 71-byte far routine on 16-bit Watcom. */
 extern u8 king_line[256];
-extern i8 king_ray[256];
+extern i8 king_ray_stride[256]; /* signed byte stride on the word board */
 enum {
     KING_RAY = 1,
     KING_ADJACENT = 2, /* also tested by attack_opt.asm */

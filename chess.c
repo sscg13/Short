@@ -739,7 +739,7 @@ i16 gen_moves(Pos *p, u16 *list) {
    buffer or the mval*16 arithmetic on every selection pass. */
 static i16 mvv_tab[8][8];
 u8 king_line[256];
-i8 king_ray[256];
+i8 king_ray_stride[256];
 
 static void mvv_build(void) {
     i16 v, a;
@@ -754,7 +754,7 @@ static void king_line_build(void) {
        path.  Valid 0x88-square differences span -119..119, so their u8
        encodings are unique and a single byte lookup is exact. */
     memset(king_line, 0, sizeof king_line);
-    memset(king_ray, 0, sizeof king_ray);
+    memset(king_ray_stride, 0, sizeof king_ray_stride);
     for (k = 0; k < 128; k += ((k & 7) == 7) ? 9 : 1) {
         i16 kr = k >> 4, kf = k & 7;
         for (sq = 0; sq < 128; sq += ((sq & 7) == 7) ? 9 : 1) {
@@ -765,8 +765,8 @@ static void king_line_build(void) {
             if (kr + kf == sr + sf || kr - kf == sr - sf)
                 king_line[(u8)delta] |= KING_RAY | KING_DIAGONAL;
             if (king_line[(u8)delta] & KING_RAY)
-                king_ray[(u8)delta] = (i8)((sr > kr ? 16 : sr < kr ? -16 : 0) +
-                                         (sf > kf ? 1 : sf < kf ? -1 : 0));
+                king_ray_stride[(u8)delta] = (i8)((sr > kr ? 32 : sr < kr ? -32 : 0) +
+                                                (sf > kf ? 2 : sf < kf ? -2 : 0));
             if (sq != k && sr - kr >= -1 && sr - kr <= 1 &&
                 sf - kf >= -1 && sf - kf <= 1)
                 king_line[(u8)delta] |= KING_ADJACENT;
