@@ -1180,7 +1180,7 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 d, i;
     i16 extra_depth_available = 1;
 #ifdef DBG_LOG
@@ -1253,7 +1253,6 @@ u16 think(Pos *p, i16 maxdepth) {
                 bestm = fail_high_move;
             break;
         }
-        prev = bsc;
         bestm = bm;
         cum += nodes_search;
 #ifdef DBG_LOG
@@ -1299,14 +1298,19 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
-        /* At the soft deadline, a new best move can earn one more depth.
-           The hard limit still stops the search within that depth. */
+        /* The bank can also fund the extra depth when the same move stays
+           best but its completed score falls by at least half a pawn. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
-            if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
+            if (!extra_depth_available || !previous_move || !bm)
+                break;
+            if (bm == previous_move &&
+                !(banked && d >= 5 && prev < MATE - MAXPLY &&
+                  bsc > -MATE + MAXPLY && bsc <= prev - 50))
                 break;
             extra_depth_available = 0;
         }
+        prev = bsc;
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
@@ -1322,6 +1326,10 @@ u16 think(Pos *p, i16 maxdepth) {
     }
     nnue_active = 0;
     return bestm;
+}
+
+u16 think(Pos *p, i16 maxdepth) {
+    return think_banked(p, maxdepth, 0);
 }
 
 /* ------------------------------------------------------------------ */
