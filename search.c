@@ -1009,6 +1009,22 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     return best;
 }
 
+/* Double the step only on the side whose bound failed. Keep each bound
+   within the score range even when its step approaches the full window. */
+static void widen_aspiration(Score *lo, Score *hi, i16 *step, i16 fail_low) {
+    i16 delta = *step;
+    if (delta > 4096) {
+        *lo = -INF;
+        *hi = INF;
+        return;
+    }
+    if (fail_low)
+        *lo = *lo < -INF + delta ? -INF : *lo - delta;
+    else
+        *hi = *hi > INF - delta ? INF : *hi + delta;
+    *step = delta * 2;
+}
+
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
@@ -1018,14 +1034,14 @@ void search_root(Pos *p, i16 maxdepth) {
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bestscore = -INF, bsc = -INF;
         u16 bm = 0;
-        i16 delta = ASP_DELTA;
+        i16 low_step = ASP_DELTA, high_step = low_step;
         i16 bf = 0, bt = 0;
         clock_t t0, t1;
         double secs;
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-            asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_lo = prev - low_step;
+            asp_hi = prev + high_step;
         }
         nodes_search = 0;
         t0 = engine_clock();
@@ -1035,15 +1051,10 @@ void search_root(Pos *p, i16 maxdepth) {
             bm = pv_len[0] ? pv[0][0] : 0;
             if (!pv_len[0]) break;
             if (bsc > asp_lo && bsc < asp_hi) break;
-            if (bsc <= asp_lo) {
-                asp_lo -= delta;
-                if (asp_lo < -INF) asp_lo = -INF;
-            } else {
-                asp_hi += delta;
-                if (asp_hi > INF) asp_hi = INF;
-            }
-            if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-            else delta *= 2;
+            if (bsc <= asp_lo)
+                widen_aspiration(&asp_lo, &asp_hi, &low_step, 1);
+            else
+                widen_aspiration(&asp_lo, &asp_hi, &high_step, 0);
         }
         prev = bestscore = bsc;
         bf = mfrom(bm); bt = mto(bm);
@@ -1136,14 +1147,14 @@ u16 think(Pos *p, i16 maxdepth) {
         u16 bm = 0;
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
-        i16 delta = ASP_DELTA;
+        i16 low_step = ASP_DELTA, high_step = low_step;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
         } else if (deadline > 0 && search_clock() >= deadline) break;
         if (node_limit && cum >= node_limit) break;     /* `go nodes`: spent */
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-            asp_lo = prev - delta;
-            asp_hi = prev + delta;
+            asp_lo = prev - low_step;
+            asp_hi = prev + high_step;
         }
         nodes_search = 0;
         node_cap = node_limit ? node_limit - cum : 0;
@@ -1157,19 +1168,15 @@ u16 think(Pos *p, i16 maxdepth) {
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
                 fail_high_move = 0;
-                asp_lo -= delta;
-                if (asp_lo < -INF) asp_lo = -INF;
+                widen_aspiration(&asp_lo, &asp_hi, &low_step, 1);
             } else {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
                    through another completed fail-high of the same move. */
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
-                asp_hi += delta;
-                if (asp_hi > INF) asp_hi = INF;
+                widen_aspiration(&asp_lo, &asp_hi, &high_step, 0);
             }
-            if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-            else delta *= 2;
         }
         if (stop_now) {
             if (fail_high_move && !node_limit && (vtime_mode || deadline > 0))
@@ -1335,10 +1342,10 @@ int bench(int depth) {
         for (d = 1; d <= depth; d++) {
             Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
             u16 bm = 0;
-            i16 delta = ASP_DELTA;
+            i16 low_step = ASP_DELTA, high_step = low_step;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-                asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_lo = prev - low_step;
+                asp_hi = prev + high_step;
             }
             nodes_search = 0;
             rep_reset();
@@ -1348,15 +1355,10 @@ int bench(int depth) {
                 bm = pv_len[0] ? pv[0][0] : 0;
                 if (!pv_len[0]) break;
                 if (bsc > asp_lo && bsc < asp_hi) break;
-                if (bsc <= asp_lo) {
-                    asp_lo -= delta;
-                    if (asp_lo < -INF) asp_lo = -INF;
-                } else {
-                    asp_hi += delta;
-                    if (asp_hi > INF) asp_hi = INF;
-                }
-                if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-                else delta *= 2;
+                if (bsc <= asp_lo)
+                    widen_aspiration(&asp_lo, &asp_hi, &low_step, 1);
+                else
+                    widen_aspiration(&asp_lo, &asp_hi, &high_step, 0);
             }
             prev = bsc;
             pos_nodes += nodes_search;
@@ -1479,10 +1481,10 @@ int profile(int depth) {
 
         for (d = 1; d <= depth; d++) {
             Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
-            i16 delta = ASP_DELTA;
+            i16 low_step = ASP_DELTA, high_step = low_step;
             if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
-                asp_lo = prev - delta;
-                asp_hi = prev + delta;
+                asp_lo = prev - low_step;
+                asp_hi = prev + high_step;
             }
             nodes_search = 0;
             rep_reset();
@@ -1491,15 +1493,10 @@ int profile(int depth) {
                 bsc = alphabeta(&p, d, asp_lo, asp_hi, 0, g_half, NODE_PV);
                 if (!pv_len[0]) break;
                 if (bsc > asp_lo && bsc < asp_hi) break;
-                if (bsc <= asp_lo) {
-                    asp_lo -= delta;
-                    if (asp_lo < -INF) asp_lo = -INF;
-                } else {
-                    asp_hi += delta;
-                    if (asp_hi > INF) asp_hi = INF;
-                }
-                if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
-                else delta *= 2;
+                if (bsc <= asp_lo)
+                    widen_aspiration(&asp_lo, &asp_hi, &low_step, 1);
+                else
+                    widen_aspiration(&asp_lo, &asp_hi, &high_step, 0);
             }
             prev = bsc;
             pos_nodes += nodes_search;
