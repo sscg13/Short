@@ -968,6 +968,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
+        /* A completed in-window search confirms a quiet best move. */
+        if (flag == TT_EXACT && depth > 1 && bestmove && (bestmove & 0xF000U) == 0 &&
+            p->board[mto(bestmove)] == EMPTY)
+            qhist_update(p->side, p->board[mfrom(bestmove)], bestmove, depth * depth / 2);
         tt_store_slot(p, tt.slot, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
     }
     return best;
