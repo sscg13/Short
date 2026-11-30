@@ -476,17 +476,23 @@ void lmr_build(void) {
         }
 }
 
-/* does the side to move hold any non-king, non-pawn piece? Null-move pruning
-   is unsound in pawn-less (zugzwang) endings where giving the move away can
-   actually hurt. Early-exit 64-square sweep; only reached after the eval has
-   already passed the eval >= beta gate. */
-static i16 has_np_material(Pos *p) {
-    i16 sq = 0, my = p->side ? 8 : 0;
+/* Null-move material: 0 for king and pawns, 1 for a lone minor and at most
+   two pawns, 2 for other material with at least one non-pawn piece. */
+static i16 null_material(Pos *p) {
+    i16 sq = 0, my = p->side ? 8 : 0, pawns = 0, minor = 0;
     for (; sq < 128; sq += (sq & 7) == 7 ? 9 : 1) {
-        i16 pc = p->board[sq];
-        if (pc && CO(pc) == my && TY(pc) != 6 && TY(pc) != 1) return 1;
+        i16 pc = p->board[sq], type;
+        if (!pc || CO(pc) != my) continue;
+        type = TY(pc);
+        if (type == 4 || type == 5) return 2;
+        if (type == 2 || type == 3) {
+            if (minor || pawns >= 3) return 2;
+            minor = 1;
+        } else if (type == 1 && ++pawns >= 3 && minor) {
+            return 2;
+        }
     }
-    return 0;
+    return minor;
 }
 
 /* root move list + scores, reused across iterative-deepening iterations */
@@ -797,9 +803,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            either way (its clocks are 0-7); in the rare endgame where the guard
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
-        if (depth >= NMP_DEPTH) {
-            if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
-                i16 R = NMP_RED + depth / 6;
+        if (depth >= NMP_DEPTH && eval >= beta + NMP_MARGIN) {
+            i16 material = null_material(p);
+            if (material) {
+                /* With few legal quiet options, a pass needs a deeper reply. */
+                i16 R = NMP_RED + depth / 6 - (material == 1);
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
                 Score sc;
                 i16 saved_floor = rep_floor, saved_game = rep_game;
