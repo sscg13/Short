@@ -280,7 +280,9 @@ void search_clear_ordering(void) {
 /* bonus/penalty for a quiet move's history slot, clamped to +-QH_MAX */
 static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
     i16 *h = &qhist[side][TY(pc) - 1][(m >> 6) & 0x3F];
-    i16 v = *h + delta;
+    i16 v = *h;
+    /* Weight recent evidence more heavily when this slot is updated. */
+    v += delta - v / 16;
     if (v >  QH_MAX) v =  QH_MAX;
     if (v < -QH_MAX) v = -QH_MAX;
     *h = v;
