@@ -1134,6 +1134,7 @@ u16 think(Pos *p, i16 maxdepth) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
         u16 bm = 0;
         u16 previous_move = bestm;
+        u16 fail_high_move = 0;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
@@ -1154,16 +1155,26 @@ u16 think(Pos *p, i16 maxdepth) {
             if (!pv_len[0]) break;
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
+                fail_high_move = 0;
                 asp_lo -= delta;
                 if (asp_lo < -INF) asp_lo = -INF;
             } else {
+                /* A new fail-high beats the previous move if that move was
+                   searched first in this pass. Keep the proven challenger
+                   through another completed fail-high of the same move. */
+                if (bm != fail_high_move)
+                    fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
                 asp_hi += delta;
                 if (asp_hi > INF) asp_hi = INF;
             }
             if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
             else delta *= 2;
         }
-        if (stop_now) break;
+        if (stop_now) {
+            if (fail_high_move && !node_limit && (vtime_mode || deadline > 0))
+                bestm = fail_high_move;
+            break;
+        }
         prev = bsc;
         bestm = bm;
         cum += nodes_search;
