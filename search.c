@@ -1308,14 +1308,14 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
         }
         /* At the soft deadline, a new best move can earn one more depth.
            With a time bank, a stable best move can use the same allowance
-           if most of the final aspiration pass went to alternatives. */
+           if at least half of the final aspiration pass went to alternatives. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
             if (!extra_depth_available || !previous_move || !bm)
                 break;
             if (bm == previous_move &&
                 !(banked && d >= 5 && root_best_effort > 0 &&
-                  root_best_effort <= (nodes_search - root_attempt_start) / 3))
+                  root_best_effort <= (nodes_search - root_attempt_start) / 2))
                 break;
             extra_depth_available = 0;
         }
