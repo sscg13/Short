@@ -410,10 +410,15 @@ static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     if (legal && !can_check) return 0;
     p->board[from] = EMPTY;
     p->board[to] = pc;
-    if (king_move) p->ks[us] = to;
-    if (legal || !is_attacked(p, p->ks[us], them))
-        result = can_check && is_attacked(p, target, us);
-    if (king_move) p->ks[us] = king;
+    if (legal || !is_attacked(p, king_move ? to : king, them)) {
+        result = 0;
+        if (can_check) {
+            /* The attack detector reads the attacking side's king square. */
+            if (king_move) p->ks[us] = to;
+            result = is_attacked(p, target, us);
+            if (king_move) p->ks[us] = king;
+        }
+    }
     p->board[from] = pc;
     p->board[to] = captured;
     return result;
