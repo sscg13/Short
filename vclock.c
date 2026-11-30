@@ -200,8 +200,8 @@ static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
     {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   1946,   2525,    652,    652 }, /* 80286 */
     {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4721,   5726,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3587,   4715,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2763,   3336,   1181,   1228 }, /* 80186 */
+    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3578,   4706,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2762,   3335,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -533,6 +533,8 @@ i32 vclock_est_nps(i32 nodes) {
      both residual rows by -4/-34/-20/-16 cycles per node.
      Switching directly between move-picker stages changes
      both residual rows by -45/-116/-92/-69 cycles per node.
+     Clamping the PV copy length before the loop changes
+     both residual rows by 0/0/-9/-1 cycles per node.
 
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
@@ -541,8 +543,8 @@ i32 vclock_est_nps(i32 nodes) {
 static const i32 vclock_cal_cyc[4] = {
     21260,  /* 80286 */
     68569,  /* 8088 */
-    59438,  /* 8086 */
-    33740,  /* 80186 */
+    59429,  /* 8086 */
+    33739,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

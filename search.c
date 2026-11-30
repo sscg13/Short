@@ -952,9 +952,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     bestmove = m;
                     { /* extend this node's PV with the child's */
                         i16 pl = pv_len[ply + 1], k;
+                        if (pl >= MAXPLY) pl = MAXPLY - 1;
                         pv[ply][0] = m;
-                        for (k = 0; k < pl && k < MAXPLY - 1; k++) pv[ply][k + 1] = pv[ply + 1][k];
-                        pv_len[ply] = (pl >= MAXPLY) ? MAXPLY : pl + 1;
+                        for (k = 0; k < pl; k++) pv[ply][k + 1] = pv[ply + 1][k];
+                        pv_len[ply] = pl + 1;
                     }
                 }
                 if (best > alpha) alpha = best;
