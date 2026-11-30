@@ -493,6 +493,7 @@ static i16 has_np_material(Pos *p) {
 static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
+static u16 root_completed_challenger;
 
 /* selection sort the root moves by last iteration's score (best first) */
 static void sort_root(void) {
@@ -665,7 +666,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        up outside the recursive-node path. Node accounting and the limit checks
        are shared - one counted root node and one deadline read per root call
        cost less than the special case, and keep the deadline honest at ply 0. */
-    if (!ply) sort_root();
+    if (!ply) {
+        sort_root();
+        root_completed_challenger = 0;
+    }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
     nodes_search++;
@@ -944,7 +948,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
-                if (!ply) root_score[root_index - 1] = score;
+                if (!ply) {
+                    root_score[root_index - 1] = score;
+                    if (!stop_now && root_index > 1 && score > alpha0)
+                        root_completed_challenger = m;
+                }
                 if (score > best) {
                     best = score;
                     bestmove = m;
@@ -1172,8 +1180,14 @@ u16 think(Pos *p, i16 maxdepth) {
             else delta *= 2;
         }
         if (stop_now) {
-            if (fail_high_move && !node_limit && (vtime_mode || deadline > 0))
-                bestm = fail_high_move;
+            if (!node_limit && (vtime_mode || deadline > 0)) {
+                if (fail_high_move)
+                    bestm = fail_high_move;
+                /* The incumbent and the challenger both completed this pass
+                   at the new depth. Ignore the in-progress move's score. */
+                else if (root_completed_challenger && root_m[0] == bestm)
+                    bestm = root_completed_challenger;
+            }
             break;
         }
         prev = bsc;
