@@ -493,6 +493,14 @@ static i16 has_np_material(Pos *p) {
 static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
+static i16 track_root_effort;
+static i32 root_pass_start, root_move_start, root_best_effort;
+
+static u16 root_next_move(i16 index) {
+    if (index >= root_n) return 0;
+    if (track_root_effort) root_move_start = nodes_search;
+    return root_m[index];
+}
 
 /* selection sort the root moves by last iteration's score (best first) */
 static void sort_root(void) {
@@ -659,7 +667,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        up outside the recursive-node path. Node accounting and the limit checks
        are shared - one counted root node and one deadline read per root call
        cost less than the special case, and keep the deadline honest at ply 0. */
-    if (!ply) sort_root();
+    if (!ply) {
+        sort_root();
+        if (track_root_effort) {
+            root_pass_start = nodes_search;
+            root_best_effort = 0;
+        }
+    }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
     nodes_search++;
@@ -826,8 +840,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
-        while ((m = ply ? next_move(p, &mg) :
-                    (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
+        while ((m = ply ? next_move(p, &mg) : root_next_move(root_index++)) != 0) {
             Undo u;
             i16 us, pc, child_half, legal_move = 0;
             u16 flags;
@@ -938,7 +951,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
-                if (!ply) root_score[root_index - 1] = score;
+                if (!ply) {
+                    root_score[root_index - 1] = score;
+                    if (track_root_effort && score > best)
+                        root_best_effort = nodes_search - root_move_start;
+                }
                 if (score > best) {
                     best = score;
                     bestmove = m;
@@ -1097,8 +1114,9 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think_banked(Pos *p, i16 maxdepth, i32 banked_soft_ms) {
     i16 d, i;
+    i16 stable_depths = 0;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
@@ -1107,6 +1125,11 @@ u16 think(Pos *p, i16 maxdepth) {
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
     clock_t t0 = vtime_mode ? 0 : engine_clock();
+    i32 early_soft_ms = banked_soft_ms - banked_soft_ms / 4;
+    clock_t early_deadline = 0;
+    track_root_effort = banked_soft_ms >= 4;
+    if (track_root_effort && !vtime_mode)
+        early_deadline = soft_deadline - ms_ticks(banked_soft_ms / 4);
 #ifdef TIME_TEST
     time_test_depth = 0;
 #endif
@@ -1157,6 +1180,8 @@ u16 think(Pos *p, i16 maxdepth) {
             else delta *= 2;
         }
         if (stop_now) break;
+        if (track_root_effort)
+            stable_depths = (bm && bm == bestm) ? (i16)(stable_depths + 1) : 0;
         prev = bsc;
         bestm = bm;
         cum += nodes_search;
@@ -1207,6 +1232,15 @@ u16 think(Pos *p, i16 maxdepth) {
            aspiration retries. A hard stop can interrupt those retries. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) break;
+        if (track_root_effort && d >= 5 && stable_depths >= 2 &&
+            bsc > asp_lo && bsc < asp_hi) {
+            /* Only the completed pass contributes to confidence. Aspiration
+               retries still count against the normal move budget. */
+            i32 pass_effort = nodes_search - root_pass_start;
+            if (root_best_effort > pass_effort - pass_effort / 3 &&
+                (vtime_mode ? vclock_elapsed_ms() >= early_soft_ms :
+                 search_clock() >= early_deadline)) break;
+        }
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
@@ -1220,8 +1254,13 @@ u16 think(Pos *p, i16 maxdepth) {
             bestm = 0;
         }
     }
+    track_root_effort = 0;
     nnue_active = 0;
     return bestm;
+}
+
+u16 think(Pos *p, i16 maxdepth) {
+    return think_banked(p, maxdepth, 0);
 }
 
 /* ------------------------------------------------------------------ */
