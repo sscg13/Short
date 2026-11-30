@@ -697,7 +697,7 @@ i16 gen_moves(Pos *p, u16 *list) {
 /* staged move generator                                              */
 /* ------------------------------------------------------------------ */
 
-#define MG_TT      0   /* transposition-table move (empty for now) */
+#define MG_TT      0   /* transposition-table move */
 #define MG_CAPS    1   /* captures/promotions, MVV-LVA selection */
 #define MG_KILLERS 2   /* two quiet killers */
 #define MG_LATE_CAPS 3 /* SEE-losing captures deferred behind killers */
@@ -861,12 +861,11 @@ u16 next_move(Pos *p, MGen *g) {
 
     PCOUNT(c_nextmove);
 
-again:
     switch (g->stage) {
     case MG_TT:
         g->stage = MG_CAPS;
-        if (g->ttm) { PCOUNT(c_nm_tt); return g->ttm; }
-        goto again;
+        PCOUNT(c_nm_tt);
+        return g->ttm;
 
     case MG_CAPS:
         if (g->idx == 0) g->capture_end = g->n = gen_caps(p, g->list);
@@ -907,31 +906,31 @@ again:
         }
         if (g->caps_only) { g->stage = MG_DONE; return 0; }   /* quiescence */
         g->stage = MG_KILLERS; g->idx = 0;
-        goto again;
+        /* fall through */
 
     case MG_KILLERS:
-        if (g->idx < 2) {
+        while (g->idx < 2) {
             u16 k = (g->idx == 0) ? g->k0 : g->k1;
             g->idx++;
             if (k && k != g->ttm) {
                 PCOUNT(c_nm_killer);
                 if (quiet_killer_ok(p, k)) return k;
             }
-            goto again;
         }
         if (g->capture_end < g->n) {
             g->stage = MG_LATE_CAPS; g->idx = g->n;
-            goto again;
+            return g->list[--g->idx];
         }
         g->stage = MG_QUIETS; g->idx = 0;
-        goto again;
+        goto quiets;
 
     case MG_LATE_CAPS:
         if (g->idx > g->capture_end) return g->list[--g->idx];
         g->stage = MG_QUIETS; g->idx = 0;
-        goto again;
+        /* fall through */
 
     case MG_QUIETS:
+quiets:
         if (g->idx == 0) {
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
