@@ -269,12 +269,24 @@ u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
 
+#define RFP_CORRECTION_MAX 32
+static i8 rfp_correction[64][12];
+
+/* The position after this move can share an eval bias with later positions
+   reached by the same piece and destination. Skip speculative passes. */
+static i8 *rfp_correction_slot(i16 ply) {
+    u16 last = path_move[ply - 1];
+    if (!rep_game || !last) return 0;
+    return &rfp_correction[(last >> 6) & 0x3F][CMI(path_pc[ply - 1])];
+}
+
 /* A new game/position must not inherit ordering learned in earlier games. */
 void search_clear_ordering(void) {
     memset(killers, 0, sizeof killers);
     memset(qhist, 0, sizeof qhist);
     memset(counter_move, 0, sizeof counter_move);
     memset(follow_move, 0, sizeof follow_move);
+    memset(rfp_correction, 0, sizeof rfp_correction);
 }
 
 /* bonus/penalty for a quiet move's history slot, clamped to +-QH_MAX */
@@ -733,7 +745,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        node is it trustworthy enough to prune on, so it is computed once here
        and shared by the two stages below. */
     if (!in_check && node_type != NODE_PV) {
-        Score eval;
+        Score eval, rfp_eval;
         if (!tt.eval_valid) {
             tt.eval = evaluate(p);
             tt.eval_valid = 1;
@@ -746,7 +758,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        rfp_eval = eval - depth * RFP_MARGIN;
+        if (depth >= 2 && rfp_eval > beta - RFP_CORRECTION_MAX &&
+            rfp_eval < beta + RFP_CORRECTION_MAX && !upcoming &&
+            rep_prev_path[rep_n - 1] == -1) {
+            i8 *slot = rfp_correction_slot(ply);
+            if (slot) rfp_eval += *slot;
+        }
+        if (rfp_eval >= beta && eval >= beta) {
             rep_n--;
             return (Score)(((i32)eval + (i32)beta) / 2);
         }
@@ -971,6 +990,22 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
+        /* Learn from a quiet best move and only from bounds that establish
+           the direction of the raw eval's error. The current rep slot has
+           already been popped, so its old index is rep_n. */
+        if (depth >= 2 && !in_check && !upcoming && rep_prev_path[rep_n] == -1 &&
+            tt.eval_valid && best > -MATE + MAXPLY && best < MATE - MAXPLY &&
+            bestmove && mfl(bestmove) == 0 && p->board[mto(bestmove)] == EMPTY &&
+            (flag == TT_EXACT || (flag == TT_LOWER && best > tt.eval) ||
+             (flag == TT_UPPER && best < tt.eval))) {
+            i8 *slot = rfp_correction_slot(ply);
+            if (slot) {
+                i32 error = (i32)best - tt.eval;
+                if (error >  RFP_CORRECTION_MAX) error =  RFP_CORRECTION_MAX;
+                if (error < -RFP_CORRECTION_MAX) error = -RFP_CORRECTION_MAX;
+                *slot += (i8)(((i16)error - *slot) / 4);
+            }
+        }
         tt_store_slot(p, tt.slot, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
     }
     return best;
