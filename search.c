@@ -497,6 +497,11 @@ static i16 root_n;
 /* selection sort the root moves by last iteration's score (best first) */
 static void sort_root(void) {
     i16 i, j, best;
+    /* Selection sort would make no swaps in an already ordered list. */
+    for (i = 1; i < root_n; i++)
+        if (root_score[i] > root_score[i - 1]) break;
+    if (i >= root_n) return;
+
     for (i = 0; i < root_n - 1; i++) {
         best = i;
         for (j = i + 1; j < root_n; j++)
