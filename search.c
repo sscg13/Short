@@ -753,10 +753,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);
     child_type = node_type == NODE_CUT ? NODE_ALL : NODE_CUT;
 
-    /* Give a principal-variation evasion one full reply ply before
-       quiescence. Cap the extension ply so counterchecks cannot keep
-       full-width search alive near the stack limit. */
-    if (in_check && depth == 1 && node_type == NODE_PV && ply && ply < 12)
+    /* Give PV evasions and expected cut-node evasions without a TT move
+       one full reply ply before quiescence. Cap the extension ply so
+       counterchecks cannot keep full-width search alive near the stack limit. */
+    if (in_check && depth == 1 && ply && ply < 12 &&
+        (node_type == NODE_PV || (node_type == NODE_CUT && !ttm)))
         depth = 2;
 
     /* RFP and NMP both need the static eval, and only at a non-PV, non-check
