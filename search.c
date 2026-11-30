@@ -1099,6 +1099,7 @@ static void print_score_uci(Score score) {
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
 u16 think(Pos *p, i16 maxdepth) {
     i16 d, i;
+    i16 extra_depth_available = 1;
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
@@ -1127,6 +1128,7 @@ u16 think(Pos *p, i16 maxdepth) {
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
         u16 bm = 0;
+        u16 previous_move = bestm;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
@@ -1203,10 +1205,14 @@ u16 think(Pos *p, i16 maxdepth) {
             printf("\n");
             fflush(stdout);
         }
-        /* A soft stop uses the last fully completed depth, including all
-           aspiration retries. A hard stop can interrupt those retries. */
+        /* At the soft deadline, a new best move can earn one more depth.
+           The hard limit still stops the search within that depth. */
         if (vtime_mode ? vclock_soft_hit() :
-            (soft_deadline > 0 && search_clock() >= soft_deadline)) break;
+            (soft_deadline > 0 && search_clock() >= soft_deadline)) {
+            if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
+                break;
+            extra_depth_available = 0;
+        }
     }
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
