@@ -102,7 +102,7 @@ static int search_state_selftest(void) {
                      "pawn killer requires start rank and empty path/destination");
             for (slot = 0; slot < 2; slot++) {
                 n = gen_moves(&p, st_all); na = 0;
-                mgen_init(&p, &mg, 0, slot ? 0 : candidate, slot ? candidate : 0, 0, 0, 0);
+                mgen_init(&mg, 0, slot ? 0 : candidate, slot ? candidate : 0, 0, 0, 0);
                 while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
                 st_check(na == n && m == 0, "killer picker move count equals generator");
                 for (i = 0; i < n; i++) {
@@ -121,7 +121,7 @@ static int search_state_selftest(void) {
         st_check(see_ge(&p, winning, 0) && !see_ge(&p, losing, 0),
                  "capture deferral test has both SEE outcomes");
         n = gen_moves(&p, st_all);
-        mgen_init(&p, &mg, 0, killer, 0, 0, 0, 0);
+        mgen_init(&mg, 0, killer, 0, 0, 0, 0);
         mg.defer_losing = 1;
         na = 0;
         while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
@@ -140,7 +140,7 @@ static int search_state_selftest(void) {
     mgen_init_q(&mg, 0, 0);
     m = next_move(&p, &mg);
     st_check(m == candidate && !next_move(&p, &mg), "qsearch yields the sole capture once");
-    mgen_init(&p, &mg, 0, 0, 0, candidate, 0, 0);
+    mgen_init(&mg, 0, 0, 0, candidate, 0, 0);
     st_check(next_move(&p, &mg) == candidate, "sole capture can be the TT move");
     n = 0;
     while ((m = next_move(&p, &mg)) != 0) {
@@ -154,7 +154,7 @@ static int search_state_selftest(void) {
         parse_fen(&p, promotion_fens[c]);
         candidate = MK(to, from, 0, 0);
         st_check(!quiet_killer_ok(&p, candidate), "pawn killer requires promotion on the last rank");
-        mgen_init(&p, &mg, 0, candidate, 0, 0, 0, 0);
+        mgen_init(&mg, 0, candidate, 0, 0, 0, 0);
         n = 0;
         while ((m = next_move(&p, &mg)) != 0) {
             if (mfrom(m) == from && mto(m) == to) {

@@ -801,10 +801,8 @@ static i16 quiet_killer_ok(Pos *p, u16 m) {
     return 0;
 }
 
-void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
-    (void)p;
+void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->list = movebuf[ply];
-    g->n = 0;
     g->idx = 0;
     g->stage = ttm ? MG_TT : MG_CAPS;   /* skip the TT stage when no ttm */
     g->ttm = ttm;
@@ -819,15 +817,16 @@ void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm
 /* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
 void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     g->list = movebuf[ply];
-    g->n = 0;
     g->idx = 0;
     g->stage = MG_CAPS;
     g->ttm = 0;
-    g->k0 = g->k1 = 0;
-    g->cm = 0;
-    g->fm = 0;
     g->caps_only = !in_check;
     g->defer_losing = 0;
+    /* Only evasions reach the killer and quiet stages. */
+    if (in_check) {
+        g->k0 = g->k1 = 0;
+        g->cm = g->fm = 0;
+    }
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -982,7 +981,7 @@ static int moveset_check(Pos *p) {
     i16 bad = 0;
 
     n = gen_moves(p, all);
-    mgen_init(p, &mg, 0, 0, 0, 0, 0, 0);
+    mgen_init(&mg, 0, 0, 0, 0, 0, 0);
     while ((m = next_move(p, &mg)) != 0) got[na++] = m;
 
     printf("gen_moves=%d next_move=%d\n", n, na);

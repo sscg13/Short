@@ -823,7 +823,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     if (ply) {
         u16 pm  = path_move[ply - 1];            /* the move that led here */
         u16 pm2 = (ply >= 2) ? path_move[ply - 2] : 0;   /* our move before it */
-        mgen_init(p, &mg, ply, killers[ply][0], killers[ply][1], ttm,
+        mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 3 &&
@@ -1688,7 +1688,7 @@ int sbench(void) {
         t0 = BENCH_NOW();
         MAME_MARK(0x16);
         for (i = 0; i < iters; i++) {
-            mgen_init(&pos, &mg, 0, 0, 0, 0, 0, 0);
+            mgen_init(&mg, 0, 0, 0, 0, 0, 0);
             while ((m = next_move(&pos, &mg)) != 0) BENCH_PROBE(m);
         }
         MAME_MARK(0x17);

@@ -446,7 +446,7 @@ Score evaluate(Pos *p);
 void zob_init(void);              /* one-time Zobrist key tables (dedicated init) */
 i16 gen_caps(Pos *p, u16 *list);
 i16 gen_quiets(Pos *p, u16 *list);
-void mgen_init(Pos *p, MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
+void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
 void mgen_init_q(MGen *g, i16 ply, i16 in_check);  /* captures and, if checked, quiet evasions */
 u16 next_move(Pos *p, MGen *g);
 
