@@ -195,11 +195,11 @@ int see_selftest(void) {
     nnue_enabled = 0; stop_now = 0; deadline = 0; vtime_mode = 0; g_sigs_n = 0;
     parse_fen(&p, see_cases[1].fen); before = p;
     c_qnodes = c_see = 0;     /* PROFILE alone does not reset these in vclock_reset. */
-    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1);
+    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1, 1);
     if (c_qnodes != 1 || !c_see || rep_n || memcmp(&p,&before,sizeof p)) ++fails;
     parse_fen(&p,"7k/8/8/8/8/2p5/1p6/KQ6 w - - 0 1"); before = p;
     c_qnodes = c_see = 0;
-    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1);
+    rep_reset(); vclock_reset(); qsearch(&p, -INF, INF, 0, 0, 1, 1);
     if (c_see || c_qnodes < 2 || rep_n || memcmp(&p,&before,sizeof p)) ++fails;
 #endif
 #if defined(PROFILE) || defined(VCLOCK)
@@ -222,7 +222,7 @@ int see_selftest(void) {
             parse_fen(&p,horizon_fens[fixture]); before = p;
             tt_clear(); tt_store(&p,0,10,10000,TT_EXACT,0,0,0);
             rep_reset(); vclock_reset(); nodes_search = 0;
-            expected = qsearch(&p,-INF,INF,0,0,MAX_QDEPTH);
+            expected = qsearch(&p, -INF, INF, 0, 0, MAX_QDEPTH, 1);
             expected_nodes = nodes_search;
             for (hd = -1; hd <= 0; ++hd) for (nt = NODE_PV; nt <= NODE_ALL; ++nt) {
                 rep_reset(); vclock_reset(); nodes_search = 0;

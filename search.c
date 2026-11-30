@@ -391,21 +391,25 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
 #define LMP_DEPTH 3
 static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
 
-/* Both kings enter this probe out of check. Ordinary moves can discover a
-   check along a ray from the source or directly attack from the destination.
+/* An ordinary move can uncover a ray from its source or attack from its
+   destination. The geometry deliberately ignores intervening pieces. */
+static const u8 direct_check[16] = {
+    0, KING_WHITE_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
+    KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0,
+    0, KING_BLACK_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
+    KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0
+};
+#define MAY_GIVE_CHECK(from, to, pc, king) \
+    ((king_line[(u8)((from) - (king))] & KING_RAY) || \
+     (king_line[(u8)((to) - (king))] & direct_check[(pc)]))
+
+/* Both kings enter this probe out of check.
    Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
-    static const u8 direct_check[16] = {
-        0, KING_WHITE_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
-        KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0,
-        0, KING_BLACK_PAWN, KING_KNIGHT, KING_DIAGONAL, KING_STRAIGHT,
-        KING_DIAGONAL | KING_STRAIGHT, KING_ADJACENT, 0
-    };
     i16 from = mfrom(m), to = mto(m), us = p->side, them = us ^ 1;
     i16 king = p->ks[us], target = p->ks[them], king_move = TY(pc) == 6;
     i16 legal = !king_move && !sq_on_king_line(p, from, us);
-    i16 can_check = (king_line[(u8)(from - target)] & KING_RAY) ||
-                    (king_line[(u8)(to - target)] & direct_check[pc]);
+    i16 can_check = MAY_GIVE_CHECK(from, to, pc, target);
     i16 result = -1;
     if (legal && !can_check) return 0;
     p->board[from] = EMPTY;
@@ -532,7 +536,8 @@ static void sort_root(void) {
    If the side to move is in check, stand-pat is invalid: generate ALL legal moves
    (full staged generator) to find evasions, and score a mate properly.
    Returns the score from the side-to-move's point of view (negamax). */
-static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd) {
+static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
+                     i16 check_possible) {
     MGen mg;
     u16 m;
     i16 us, in_check, legal = 0;
@@ -575,7 +580,8 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
            game even at the limit (FIDE 9.6.2), so a checked node needs a legal
            evasion before it may score 0. Not in check: the draw stands, and a
            stalemate is a draw too. */
-        if (!is_attacked(p, p->ks[p->side], p->side ^ 1) || any_legal(p, ply))
+        if (!check_possible || !is_attacked(p, p->ks[p->side], p->side ^ 1) ||
+            any_legal(p, ply))
             return 0;
         return -(MATE - ply);
     }
@@ -583,7 +589,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
        halfmove clock, and the horizon position itself is checked in alphabeta
        before this call, which also carries the draw floor into the return. */
     us = p->side;
-    in_check = is_attacked(p, p->ks[us], us ^ 1);
+    in_check = check_possible && is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
         Score stand = evaluate(p);
         /* Return the fail-soft cutoff before initializing the move-loop best. */
@@ -598,12 +604,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
        for this side. Outside check they are all captures or promotions. */
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;
-        i16 pt, child_half;
-        u16 from;
+        i16 from, pc, pt, child_half, child_check_possible = 1;
         Score score;
         if (stop_now) break;                     /* abort: stop trying moves at this node */
         from = mfrom(m);
-        pt = TY(p->board[from]);
+        pc = p->board[from];
+        pt = TY(pc);
 #ifndef NO_SEE_PRUNING
         /* SEE already passes specials and king moves. For other movers,
            pawn through queen types are ordered by material value. */
@@ -620,7 +626,14 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         }
         legal = 1;
         child_half = in_check && pt != 1 && u.cap == EMPTY ? half + 1 : 0;
-        score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1);
+        /* The opposing king was safe at this node. Special moves still
+           require the full test because more than two squares can change. */
+        if (qd > 1 && ply < MAXPLY - 5 && mfl(m) == 0) {
+            i16 king = p->ks[us ^ 1];
+            child_check_possible = MAY_GIVE_CHECK(from, mto(m), pc, king);
+        }
+        score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1,
+                         child_check_possible);
         undo_move(p, m, &u);
         if (score > best) best = score;      /* fail-soft: track the best move */
         if (score > alpha) {
@@ -722,7 +735,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        best = 0 is not visible to qsearch (it searches captures only and cannot
        move into the repeat), so the floor is applied to its return here. */
     if (depth <= 0) {
-        Score _r = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH);
+        Score _r = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, 1);
         if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
         return _r > best ? _r : best;
     }
