@@ -8,7 +8,7 @@
     X(RFP_MARGIN,         100, 50, 200, 8) \
     X(NMP_MARGIN,          60,  0, 200, 10) \
     X(SEE_QUIET_MARGIN,    80,  0, 160, 8) \
-    X(SEE_CAPTURE_MARGIN,  20,  0,  80, 4) \
+    X(SEE_CAPTURE_MARGIN,  30,  0,  80, 4) \
     X(ASP_DELTA,           50, 10, 200, 10) \
     X(LMR_BASE_Q8,        192,  0, 384, 16) \
     X(LMR_SCALE_Q8,       128, 64, 192, 6)
