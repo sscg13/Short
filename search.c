@@ -403,6 +403,20 @@ static const u8 direct_check[16] = {
     ((king_line[(u8)((from) - (king))] & KING_RAY) || \
      (king_line[(u8)((to) - (king))] & direct_check[(pc)]))
 
+/* Decode compact move squares for the geometry tests without per-square shifts. */
+static const u8 check_square[64] = {
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+    0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27,
+    0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
+    0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+    0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
+    0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67,
+    0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77
+};
+#define CHECK_FROM(move) check_square[(move) & 0x3F]
+#define CHECK_TO(move) check_square[((move) >> 6) & 0x3F]
+
 /* Both kings enter this probe out of check.
    Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
@@ -630,7 +644,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
            require the full test because more than two squares can change. */
         if (qd > 1 && ply < MAXPLY - 5 && mfl(m) == 0) {
             i16 king = p->ks[us ^ 1];
-            child_check_possible = MAY_GIVE_CHECK(from, mto(m), pc, king);
+            child_check_possible = MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king);
         }
         score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1,
                          child_check_possible);
@@ -740,7 +754,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         Score score;
         if (last && mfl(last) == 0 && ply < MAXPLY - 4) {
             i16 king = p->ks[p->side];
-            check_possible = MAY_GIVE_CHECK(mfrom(last), mto(last),
+            check_possible = MAY_GIVE_CHECK(CHECK_FROM(last), CHECK_TO(last),
                                             path_pc[ply - 1], king);
         }
         score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible);
@@ -775,7 +789,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 king = p->ks[us];
         u16 last = ply ? path_move[ply - 1] : 0;
         in_check = (!last || mfl(last) != 0 ||
-                    MAY_GIVE_CHECK(mfrom(last), mto(last), path_pc[ply - 1], king)) &&
+                    MAY_GIVE_CHECK(CHECK_FROM(last), CHECK_TO(last),
+                                   path_pc[ply - 1], king)) &&
                    is_attacked(p, king, us ^ 1);
     }
     child_type = node_type == NODE_CUT ? NODE_ALL : NODE_CUT;
