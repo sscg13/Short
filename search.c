@@ -829,7 +829,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
-            i16 us, pc, child_half, legal_move = 0;
+            i16 us, pc, child_half, legal_move = 0, reduce_capture = 0;
             u16 flags;
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
@@ -872,6 +872,17 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 #endif
                         legal_move = 1;
                     }
+                }
+            }
+            /* Late exchanges of a more valuable piece can take a one-ply
+               scout reduction. Test exchanges and checks before the make. */
+            if (depth >= 5 && move_count >= 7 && node_type != NODE_PV &&
+                !in_check && flags == 0 && TY(pc) != 6) {
+                i16 captured = p->board[mto(m)];
+                if (captured != EMPTY && TY(captured) < TY(pc) &&
+                    !see_ge(p, m, 0) && pruning_probe(p, m, pc, captured) == 0) {
+                    reduce_capture = 1;
+                    legal_move = 1;
                 }
             }
             path_move[ply] = m; path_pc[ply] = pc;   /* recorded for the child's
@@ -925,6 +936,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             R = (R > 1) ? (i16)(R - 1) : 0;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
+                    } else if (reduce_capture) {
+                        new_depth = depth - 2;
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
