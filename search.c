@@ -314,7 +314,7 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
                            qsearch explosions (deep recapture lines) */
 
 /* reverse futility pruning: a non-PV node whose static eval already beats
-   beta by more than a depth-scaled margin returns that eval without
+   beta by more than a depth-scaled margin returns a lower bound without
    searching - even a move that loses the whole margin keeps the score above
    beta. RFP_MARGIN is the centipawn slack per ply (the deeper the node, the
    wider the margin it needs to be "safe"). There is no depth cap. */
@@ -773,8 +773,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
         if (eval - depth * RFP_MARGIN >= beta) {
+            i16 differing_bits = eval ^ beta;
+            /* Common bits contribute twice to the sum. Arithmetic shift
+               gives its floor midpoint without overflowing a word. */
+            Score midpoint = (eval & beta) + (differing_bits >> 1);
             rep_n--;
-            return (Score)(((i32)eval + (i32)beta) / 2);
+            /* Round odd negative sums toward zero, as signed division does. */
+            if (midpoint < 0) midpoint += differing_bits & 1;
+            return midpoint;
         }
 
         /* null-move pruning: when the static eval already beats beta, the
