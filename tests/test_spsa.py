@@ -21,7 +21,7 @@ PARAMETERS = (
     ("NMP_MARGIN", 60, 0, 200, 10),
     ("SEE_QUIET_MARGIN", 80, 0, 160, 8),
     ("SEE_CAPTURE_MARGIN", 20, 0, 80, 4),
-    ("ASP_DELTA", 50, 10, 200, 10),
+    ("ASP_DELTA", 35, 10, 200, 10),
     ("LMR_BASE_Q8", 192, 0, 384, 16),
     ("LMR_SCALE_Q8", 128, 64, 192, 6),
 )
