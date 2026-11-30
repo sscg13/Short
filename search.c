@@ -594,7 +594,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
        for this side. Outside check they are all captures or promotions. */
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;
-        i16 pt, child_half, legal_move = 0;
+        i16 pt, child_half;
         u16 from;
         Score score;
         if (stop_now) break;                     /* abort: stop trying moves at this node */
@@ -609,23 +609,19 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         }
 #endif
         do_make(p, m, &u);
-        if (!in_check && pt != 6 && (m & 0xF000U) != ((u16)MF_EP << 12) &&
-            !sq_on_king_line(p, from, us))
-            legal_move = 1;
-        else if (!is_attacked(p, p->ks[us], us ^ 1))
-            legal_move = 1;
-        if (legal_move) {
-            legal = 1;
-            child_half = in_check && pt != 1 && u.cap == EMPTY ? half + 1 : 0;
-            score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1);
+        if ((in_check || pt == 6 || (m & 0xF000U) == ((u16)MF_EP << 12) ||
+             sq_on_king_line(p, from, us)) && is_attacked(p, p->ks[us], us ^ 1)) {
             undo_move(p, m, &u);
-            if (score > best) best = score;      /* fail-soft: track the best move */
-            if (score > alpha) {
-                alpha = score;
-                if (alpha >= beta) break;         /* beta cutoff */
-            }
-        } else {
-            undo_move(p, m, &u);
+            continue;
+        }
+        legal = 1;
+        child_half = in_check && pt != 1 && u.cap == EMPTY ? half + 1 : 0;
+        score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1);
+        undo_move(p, m, &u);
+        if (score > best) best = score;      /* fail-soft: track the best move */
+        if (score > alpha) {
+            alpha = score;
+            if (alpha >= beta) break;         /* beta cutoff */
         }
     }
 
