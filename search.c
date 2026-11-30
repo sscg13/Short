@@ -792,9 +792,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 return best;
             }
             /* Stalemate still needs the ordinary terminal-node path. */
-            if (sc < alpha && sc > -MATE + MAXPLY && any_legal(p, ply)) {
-                rep_n--;
-                return sc;
+            if (sc < alpha && sc > -MATE + MAXPLY) {
+                i16 has_move = any_legal(p, ply);
+#ifdef VCLOCK
+                /* The capture and quiet generators are already charged. */
+                c_gen_moves--;
+#endif
+                if (has_move) {
+                    rep_n--;
+                    return sc;
+                }
             }
         }
 
