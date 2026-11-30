@@ -839,8 +839,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             Score score, alpha0 = alpha;         /* window this move is searched against */
             if (stop_now) break;                 /* abort: stop trying moves at this node */
             pc = p->board[mfrom(m)];                 /* moving piece, before the make */
-            if (!pc || CO(pc) != (p->side ? 8 : 0)) continue;  /* not our piece: skip
-                                                                  (the TT move's only validity test) */
+            /* Generated moves and validated killers already have an owned mover. */
+            if (m == ttm && (!pc || CO(pc) != (p->side ? 8 : 0))) continue;
             flags = m & 0xF000U;
             /* Late-move pruning takes precedence over SEE at its eligible
                depths. The depth-one deficit can lower the move threshold. */
