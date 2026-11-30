@@ -646,8 +646,9 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         /* SEE already passes specials and king moves. For other movers,
            pawn through queen types are ordered by material value. */
         if (!in_check && pt != 6 && mfl(m) == 0) {
-            i16 victim = TY(p->board[mto(m)]);
-            if ((victim < pt || victim >= 6) && !see_ge(p, m, 0)) continue;
+            i16 to = mto(m), cap = p->board[to], victim = TY(cap);
+            if ((victim < pt || victim >= 6) &&
+                !see_ge_ordinary(p, 0, from, to, pc, cap)) continue;
         }
 #endif
         do_make_mover(p, m, from, pc, &u);
@@ -920,7 +921,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             /* Late-move pruning takes precedence over SEE at its eligible
                depths. The depth-one deficit can lower the move threshold. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
-                i16 captured = p->board[mto(m)];
+                i16 to = mto(m), captured = p->board[to];
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
                      (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
@@ -938,7 +939,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 #ifdef SEE_TEST
                     ++st_pvs_tries;
 #endif
-                    if (!see_ge(p, m, pvs_see_threshold[captured != EMPTY][depth])) {
+                    if (!see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
+                                         from, to, pc, captured)) {
                         i16 probe = pruning_probe(p, m, pc, captured);
                         PCOUNT(c_see_probe);
                         if (probe <= 0) {

@@ -442,12 +442,24 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
    recapturing onto its promotion rank also passes conservatively.
    This estimates a least-attacker exchange, not the value of a tactical move. */
 i16 see_ge(Pos *p, u16 m, i16 threshold) {
+    i16 from = mfrom(m), pc = p->board[from];
+    if (mfl(m) != 0 || TY(pc) == 6) {
+        PCOUNT(c_see);
+        MAME_MARK(0x60);
+        MAME_MARK(0x61);
+        return 1;
+    }
+    {
+        i16 to = mto(m);
+        return see_ge_ordinary(p, threshold, from, to, pc, p->board[to]);
+    }
+}
+
+i16 see_ge_ordinary(Pos *p, i16 threshold, i16 from, i16 to, i16 pc, i16 cap) {
     i16 squares[32], pieces[32];
-    i16 from = mfrom(m), to = mto(m), pc = p->board[from];
-    i16 cap = p->board[to], balance, side, result = 1, n = 1;
+    i16 balance, side, result = 1, n = 1;
     PCOUNT(c_see);
     MAME_MARK(0x60);
-    if (mfl(m) != 0 || TY(pc) == 6) { MAME_MARK(0x61); return 1; }
     balance = mval[TY(cap)] - threshold;
     if (balance < 0) { MAME_MARK(0x61); return 0; }
     balance = mval[TY(pc)] - balance;
@@ -899,9 +911,11 @@ u16 next_move(Pos *p, MGen *g) {
             if (best < 0) break;
             m = g->list[best];
             if (g->defer_losing && mfl(m) == 0) {
-                i16 attacker = TY(p->board[mfrom(m)]);
-                i16 victim = TY(p->board[mto(m)]);
-                if (attacker != 6 && attacker > victim && !see_ge(p, m, 0)) {
+                i16 from = mfrom(m), to = mto(m);
+                i16 pc = p->board[from], cap = p->board[to];
+                i16 attacker = TY(pc);
+                if (attacker != 6 && attacker > TY(cap) &&
+                    !see_ge_ordinary(p, 0, from, to, pc, cap)) {
                     /* Pack from the end so we can return the deferred moves
                        in selection order without a second scoring pass. */
                     g->capture_end--;
