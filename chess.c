@@ -882,6 +882,13 @@ again:
     case MG_CAPS:
         if (g->idx == 0) g->capture_end = g->n = gen_caps(p, g->list);
         while (g->idx < g->capture_end) {
+            /* A sole candidate needs no score when deferral is disabled. */
+            if (g->idx + 1 == g->capture_end && !g->defer_losing) {
+                m = g->list[g->idx];
+                if (m == g->ttm) break;
+                g->idx++;
+                return m;
+            }
             best = -1; bscore = -32000;
             for (i = g->idx; i < g->capture_end; i++) {
                 u16 mv = g->list[i];

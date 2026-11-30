@@ -134,6 +134,20 @@ static int search_state_selftest(void) {
             st_check(j == 1, "capture deferral yields each generated move once");
         }
     }
+    /* The last capture can be returned directly unless it was the TT move. */
+    parse_fen(&p, "k7/8/8/3p4/4P3/8/8/7K w - - 0 1");
+    candidate = MK(0x43, 0x34, 0, 0);
+    mgen_init_q(&mg, 0, 0);
+    m = next_move(&p, &mg);
+    st_check(m == candidate && !next_move(&p, &mg), "qsearch yields the sole capture once");
+    mgen_init(&p, &mg, 0, 0, 0, candidate, 0, 0);
+    st_check(next_move(&p, &mg) == candidate, "sole capture can be the TT move");
+    n = 0;
+    while ((m = next_move(&p, &mg)) != 0) {
+        if (m == candidate) n++;
+    }
+    st_check(n == 0, "capture stage skips the already returned TT move");
+
     /* A former rook killer can match a pawn push only with a promotion. */
     for (c = 0; c < 2; c++) {
         i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;
