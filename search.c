@@ -277,6 +277,29 @@ void search_clear_ordering(void) {
     memset(follow_move, 0, sizeof follow_move);
 }
 
+#if defined(__WATCOMC__) && QH_MAX == 512
+/* The signed word product in DX:AX is at most 512 * 512 in magnitude.
+   Bias negative products by 511 to round the nine-bit shift toward zero.
+   The shifted value fits in a word, so taking bits 8..23 leaves one SAR. */
+static i16 qhist_decay(i16 previous, i16 weight);
+#pragma aux qhist_decay = \
+    "imul dx" \
+    "mov cx,dx" \
+    "shl cx,1" \
+    "sbb cx,cx" \
+    "and cx,511" \
+    "add ax,cx" \
+    "adc dx,0" \
+    "mov al,ah" \
+    "mov ah,dl" \
+    "sar ax,1" \
+    parm [ax] [dx] value [ax] modify exact [ax cx dx]
+#else
+static i16 qhist_decay(i16 previous, i16 weight) {
+    return (i16)((i32)previous * weight / QH_MAX);
+}
+#endif
+
 /* Larger updates displace more of the earlier quiet-history evidence. */
 static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
     i16 *h = &qhist[side][TY(pc) - 1][(m >> 6) & 0x3F];
@@ -284,7 +307,7 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
     if (delta >  QH_MAX) delta =  QH_MAX;
     if (delta < -QH_MAX) delta = -QH_MAX;
     weight = delta < 0 ? (i16)-delta : delta;
-    *h = (i16)(v + delta - (i16)((i32)v * weight / QH_MAX));
+    *h = (i16)(v + delta - qhist_decay(v, weight));
 }
 
 #define MAX_QDEPTH 8    /* longest capture chain past the search leaf; guards against
