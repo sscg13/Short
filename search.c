@@ -231,10 +231,8 @@ static i16 rep_upcoming(Pos *p, i16 half, i16 ply) {
     return 0;
 }
 
-/* Any legal move for the side to move? Only the fifty-move rule needs this:
-   checkmate outranks the draw (FIDE 9.6.2), so a checked position at the limit
-   must show an evasion before it may score 0. Uses the ply's move row, which
-   the caller has not staged yet. */
+/* Check for a legal move before a shortcut that could miss a terminal node.
+   Uses the ply's move row, which the caller has not staged yet. */
 static i16 any_legal(Pos *p, i16 ply) {
     u16 *list = movebuf[ply];
     i16 n = gen_moves(p, list), us = p->side, i;
@@ -755,9 +753,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     if (in_check && depth == 1 && node_type == NODE_PV && ply && ply < 12)
         depth = 2;
 
-    /* RFP and NMP both need the static eval, and only at a non-PV, non-check
+    /* The pruning checks need the static eval, and only at a non-PV, non-check
        node is it trustworthy enough to prune on, so it is computed once here
-       and shared by the two stages below. */
+       and shared by the checks below. */
     if (!in_check && node_type != NODE_PV) {
         Score eval;
         if (!tt.eval_valid) {
@@ -781,6 +779,23 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             /* Round odd negative sums toward zero, as signed division does. */
             if (midpoint < 0) midpoint += differing_bits & 1;
             return midpoint;
+        }
+
+        /* At a shallow expected all node, a large deficit plus a
+           quiescence fail-low can replace the one-ply move search. */
+        if (depth == 1 && node_type == NODE_ALL && !ttm && !upcoming &&
+            alpha > -MATE + MAXPLY && beta < MATE - MAXPLY &&
+            alpha == beta - 1 && eval <= alpha - 300) {
+            Score sc = qsearch(p, alpha - 1, alpha, ply, half, MAX_QDEPTH);
+            if (stop_now) {
+                rep_n--;
+                return best;
+            }
+            /* Stalemate still needs the ordinary terminal-node path. */
+            if (sc < alpha && sc > -MATE + MAXPLY && any_legal(p, ply)) {
+                rep_n--;
+                return sc;
+            }
         }
 
         /* null-move pruning: when the static eval already beats beta, the
