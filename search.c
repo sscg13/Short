@@ -468,19 +468,43 @@ static i16 has_np_material(Pos *p) {
 /* root move list + scores, reused across iterative-deepening iterations */
 static u16 root_m[256];
 static Score root_score[256];
+static u16 root_effort[256];
 static i16 root_n;
+static i16 root_use_effort;
+static i32 root_move_start;
 
-/* selection sort the root moves by last iteration's score (best first) */
+static void root_init(Pos *p) {
+    i16 i;
+    root_n = gen_moves(p, root_m);
+    root_use_effort = 0;
+    for (i = 0; i < root_n; i++) {
+        root_score[i] = 0;
+        root_effort[i] = 0;
+    }
+}
+
+static u16 root_next_move(i16 index) {
+    if (index >= root_n) return 0;
+    root_move_start = nodes_search;
+    return root_m[index];
+}
+
+/* Keep the score-based first move. Break ties among the alternatives with
+   subtree sizes from a completed in-window search. */
 static void sort_root(void) {
     i16 i, j, best;
     for (i = 0; i < root_n - 1; i++) {
         best = i;
         for (j = i + 1; j < root_n; j++)
-            if (root_score[j] > root_score[best]) best = j;
+            if (root_score[j] > root_score[best] ||
+                (i && root_use_effort && root_score[j] == root_score[best] &&
+                 root_effort[j] > root_effort[best])) best = j;
         if (best != i) {
             u16 tm = root_m[i]; Score ts = root_score[i];
+            u16 effort = root_effort[i];
             root_m[i] = root_m[best]; root_m[best] = tm;
             root_score[i] = root_score[best]; root_score[best] = ts;
+            root_effort[i] = root_effort[best]; root_effort[best] = effort;
         }
     }
 }
@@ -632,7 +656,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        up outside the recursive-node path. Node accounting and the limit checks
        are shared - one counted root node and one deadline read per root call
        cost less than the special case, and keep the deadline honest at ply 0. */
-    if (!ply) sort_root();
+    if (!ply) {
+        sort_root();
+        root_use_effort = 0;
+    }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
     nodes_search++;
@@ -799,8 +826,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
-        while ((m = ply ? next_move(p, &mg) :
-                    (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
+        while ((m = ply ? next_move(p, &mg) : root_next_move(root_index++)) != 0) {
             Undo u;
             i16 us, pc, child_half, legal_move = 0;
             u16 flags;
@@ -908,7 +934,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
-                if (!ply) root_score[root_index - 1] = score;
+                if (!ply) {
+                    i32 spent = nodes_search - root_move_start;
+                    root_score[root_index - 1] = score;
+                    root_effort[root_index - 1] = spent > 65535L ? 65535U : (u16)spent;
+                }
                 if (score > best) {
                     best = score;
                     bestmove = m;
@@ -964,7 +994,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             tt_store_slot(p, tt.slot, 0, depth, r, TT_EXACT, ply, tt.eval, tt.eval_valid);
         return r;
     }
-    if (ply && !stop_now && (!upcoming || best > 0)) {
+    if (!ply) {
+        root_use_effort = !stop_now && best > original_alpha && best < beta;
+    } else if (!stop_now && (!upcoming || best > 0)) {
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
@@ -974,10 +1006,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 }
 
 void search_root(Pos *p, i16 maxdepth) {
-    i16 d, i;
+    i16 d;
     Score prev = -INF;
-    root_n = gen_moves(p, root_m);
-    for (i = 0; i < root_n; i++) root_score[i] = 0;
+    root_init(p);
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bestscore = -INF, bsc = -INF;
@@ -1091,8 +1122,7 @@ u16 think(Pos *p, i16 maxdepth) {
                 for (square = 0; square < 64; square++)
                     qhist[side][kind][square] /= 2;
     }
-    root_n = gen_moves(p, root_m);
-    for (i = 0; i < root_n; i++) root_score[i] = 0;
+    root_init(p);
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;
@@ -1232,7 +1262,7 @@ i32 bench_nodes = 0;    /* node total of the last `bench`, for `calcheck` */
 #endif
 
 int bench(int depth) {
-    i16 i, d, k;
+    i16 i, d;
     i32 total_nodes = 0;
 #ifndef VCLOCK
     clock_t b0, b1;
@@ -1272,8 +1302,7 @@ int bench(int depth) {
         g_sigs_n = 0;                            /* no game-history repetitions */
         search_clear_ordering();
         tt_clear();                              /* no cross-position TT reuse */
-        root_n = gen_moves(&p, root_m);
-        for (k = 0; k < root_n; k++) root_score[k] = 0;
+        root_init(&p);
         if (nnue_ensure_default()) { nnue_reset(&p); nnue_active = 1; }
         MAME_MARK(0x51);
 
@@ -1380,7 +1409,7 @@ int calcheck(void) {
 /* Builds need -DPROFILE.                                              */
 /* ------------------------------------------------------------------ */
 int profile(int depth) {
-    i16 i, d, k;
+    i16 i, d;
     i32 total_nodes = 0;
     clock_t b0, b1;
     double bsecs;
@@ -1420,8 +1449,7 @@ int profile(int depth) {
         g_sigs_n = 0;                            /* no game-history repetitions */
         search_clear_ordering();
         tt_clear();                              /* no cross-position TT reuse */
-        root_n = gen_moves(&p, root_m);
-        for (k = 0; k < root_n; k++) root_score[k] = 0;
+        root_init(&p);
         if (nnue_ensure_default()) { nnue_reset(&p); nnue_active = 1; }
 
         for (d = 1; d <= depth; d++) {
