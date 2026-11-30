@@ -681,6 +681,11 @@ i16 vclock_soft_hit(void) {
     return vsoft_cyc > 0 && vclock_cyc() >= vsoft_cyc;
 }
 
+i16 vclock_early_soft_hit(void) {
+    return vsoft_cyc > 0 && vbudget_cyc > vsoft_cyc &&
+           vclock_cyc() >= vsoft_cyc - vsoft_cyc / 8;
+}
+
 /* 1 when the current move has consumed its virtual budget */
 i16 vclock_budget_hit(void) {
     return vbudget_cyc > 0 && vclock_cyc() >= vbudget_cyc;
@@ -783,6 +788,7 @@ void vclock_reset(void) { vtotal_nodes = 0; }
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) { *soft_ms = *hard_ms = 0; }
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
 i16 vclock_soft_hit(void) { return 0; }
+i16 vclock_early_soft_hit(void) { return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }
 i32 vclock_charge(void) { return 0; }

@@ -1194,6 +1194,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
     u16 bestm = 0;
+    u16 two_depths_ago = 0;
     Score prev = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
@@ -1306,6 +1307,16 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             printf("\n");
             fflush(stdout);
         }
+        /* Three agreeing depths and a one-pass result concentrated on the
+           best move can save part of the soft budget for later moves. */
+        if (banked && !node_limit && d >= 5 && bm && bm == previous_move &&
+            bm == two_depths_ago && root_attempt_start == 0 &&
+            root_best_effort > 0 && root_best_effort >= nodes_search - nodes_search / 4 &&
+            (vtime_mode ? vclock_early_soft_hit() :
+             (deadline > soft_deadline && soft_deadline > t0 &&
+              search_clock() >= soft_deadline - (soft_deadline - t0) / 8)))
+            break;
+        two_depths_ago = previous_move;
         /* At the soft deadline, a new best move can earn one more depth.
            With a time bank, a stable best move can use the same allowance
            if most of the final aspiration pass went to alternatives. */
