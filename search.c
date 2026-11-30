@@ -847,12 +847,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             if (m == ttm && (!pc || CO(pc) != (us ? 8 : 0))) continue;
             flags = m & 0xF000U;
             /* Late-move pruning takes precedence over SEE at its eligible
-               depths. The depth-one deficit can lower the move threshold. */
+               depths. Lower the depth-one threshold when a TT move led
+               the ordering and the static score falls far below alpha. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 captured = p->board[mto(m)];
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
-                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
+                     (depth == 1 && ttm && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
                     if (probe <= 0) {
