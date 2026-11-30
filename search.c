@@ -476,15 +476,14 @@ void lmr_build(void) {
         }
 }
 
-/* does the side to move hold any non-king, non-pawn piece? Null-move pruning
-   is unsound in pawn-less (zugzwang) endings where giving the move away can
-   actually hurt. Early-exit 64-square sweep; only reached after the eval has
-   already passed the eval >= beta gate. */
+/* Search from the mover's back rank for a knight, bishop, rook or queen.
+   Null-move pruning skips king-and-pawn endings, where zugzwang is common. */
 static i16 has_np_material(Pos *p) {
-    i16 sq = 0, my = p->side ? 8 : 0;
+    i16 sq = 0, side = p->side;
+    i16 knight = side ? BN : WN, back_rank = side ? 0x70 : 0;
     for (; sq < 128; sq += (sq & 7) == 7 ? 9 : 1) {
-        i16 pc = p->board[sq];
-        if (pc && CO(pc) == my && TY(pc) != 6 && TY(pc) != 1) return 1;
+        i16 pc = p->board[sq ^ back_rank];
+        if ((u16)(pc - knight) <= 3) return 1;
     }
     return 0;
 }
