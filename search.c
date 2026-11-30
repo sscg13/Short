@@ -533,6 +533,7 @@ static i16 has_np_material(Pos *p) {
 static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
+static i32 root_attempt_start, root_move_start, root_best_effort;
 
 /* selection sort the root moves by last iteration's score (best first) */
 static void sort_root(void) {
@@ -715,7 +716,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        up outside the recursive-node path. Node accounting and the limit checks
        are shared - one counted root node and one deadline read per root call
        cost less than the special case, and keep the deadline honest at ply 0. */
-    if (!ply) sort_root();
+    if (!ply) {
+        sort_root();
+        root_attempt_start = nodes_search;
+        root_best_effort = 0;
+    }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
     nodes_search++;
@@ -974,6 +979,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 move_count++;
                 /* En passant already resets the clock as a pawn move. */
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
+                if (!ply) root_move_start = nodes_search;
                 if (first) {
                     /* First move: keep PV, or alternate cut/all. */
                     first = 0;
@@ -1024,6 +1030,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 if (score > best) {
                     best = score;
                     bestmove = m;
+                    if (!ply) root_best_effort = nodes_search - root_move_start;
                     { /* extend this node's PV with the child's */
                         i16 pl = pv_len[ply + 1], k;
                         if (pl >= MAXPLY) pl = MAXPLY - 1;
@@ -1180,7 +1187,7 @@ static void print_score_uci(Score score) {
 }
 
 /* iterative deepening root search; returns best move (0 if aborted before any depth) */
-u16 think(Pos *p, i16 maxdepth) {
+u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 d, i;
     i16 extra_depth_available = 1;
 #ifdef DBG_LOG
@@ -1300,10 +1307,15 @@ u16 think(Pos *p, i16 maxdepth) {
             fflush(stdout);
         }
         /* At the soft deadline, a new best move can earn one more depth.
-           The hard limit still stops the search within that depth. */
+           With a time bank, a stable best move can use the same allowance
+           if most of the final aspiration pass went to alternatives. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
-            if (!extra_depth_available || !previous_move || !bm || bm == previous_move)
+            if (!extra_depth_available || !previous_move || !bm)
+                break;
+            if (bm == previous_move &&
+                !(banked && d >= 5 && root_best_effort > 0 &&
+                  root_best_effort <= (nodes_search - root_attempt_start) / 3))
                 break;
             extra_depth_available = 0;
         }
@@ -1322,6 +1334,10 @@ u16 think(Pos *p, i16 maxdepth) {
     }
     nnue_active = 0;
     return bestm;
+}
+
+u16 think(Pos *p, i16 maxdepth) {
+    return think_banked(p, maxdepth, 0);
 }
 
 /* ------------------------------------------------------------------ */
