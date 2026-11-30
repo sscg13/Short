@@ -95,17 +95,12 @@ static u16 tt_fold_key(const Sig *key) {
    stored. Translating back at the probe's own ply +-(MATE - d - P2) =
    +-(MATE - (P2 + d)) yields the correct root-relative score for that position
    reached at any ply. */
-static Score tt_score_to_node(Score s, i16 ply) {   /* root-rel -> node-rel */
-    if (s >= MATE - MAXPLY) return (Score)(s + ply);
-    if (s <= -MATE + MAXPLY) return (Score)(s - ply);
-    return s;
-}
-
-static Score tt_score_from_node(Score s, i16 ply) { /* node-rel -> root-rel */
-    if (s >= MATE - MAXPLY) return (Score)(s - ply);
-    if (s <= -MATE + MAXPLY) return (Score)(s + ply);
-    return s;
-}
+/* Shift the ordinary score interval to start at zero. Word wrap puts
+   negative mate scores above it, so one unsigned comparison finds both
+   mate ranges. The adjustment itself is only needed for mate scores. */
+#define TT_ORDINARY_MAX (MATE - MAXPLY - 1)
+#define TT_MATE_SCORE(score) \
+    ((u16)((u16)(score) + TT_ORDINARY_MAX) > 2U * TT_ORDINARY_MAX)
 
 /* empty the table (bench positions, xboard new/setboard) */
 void tt_clear(void) {
@@ -139,8 +134,10 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
     PCOUNT(c_tt_probe);
 
     if (e->info != 0 && e->key == p->sig) {
+        Score score = e->score;
         data->move = e->move;
-        data->score = tt_score_from_node(e->score, ply);
+        if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score + ply : score - ply);
+        data->score = score;
         data->flag = TT_FLAG(e->info);
         data->depth = TT_DEPTH(e->info);
         data->eval = e->eval;
@@ -184,7 +181,7 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
             return;
     }
     /* Game and benchmark root depth limits fit the 6-bit field. */
-    score = tt_score_to_node(score, ply);
+    if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score - ply : score + ply);
     /* A node that did not need eval can retain a same-position cached value.
        Never carry an eval over from a different position sharing this slot. */
     if (!eval_valid && e->key == p->sig && (e->stamp & TT_EVAL_VALID)) {
