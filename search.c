@@ -85,12 +85,14 @@ i16 search_tune_option(const char *name, const char *value) {
 
 volatile i16 stop_now = 0;
 clock_t deadline = 0, soft_deadline = 0; /* absolute engine_clock() ticks */
+static clock_t retry_deadline;
 
 #if defined(__WATCOMC__) && !defined(TIME_TEST)
 /* 16-bit clock: compare 1.193 MHz counts so the per-node poll is one latch.
    0 falls back to the ms deadline (used above ~25 min, where count wrap
    safety runs out). */
 static u32 hard_deadline_counts;
+static u32 retry_deadline_counts;
 #define COUNT_DEADLINE_MAX_MS 1500000L
 #endif
 
@@ -112,16 +114,26 @@ static clock_t ms_ticks(i32 ms) {
     return ticks > 0 ? ticks : 1;
 }
 
-void search_set_limits(i32 soft_ms, i32 hard_ms) {
+void search_set_limits_with_retry(i32 soft_ms, i32 hard_ms, i32 retry_ms) {
+    retry_deadline = 0;
+#if defined(__WATCOMC__) && !defined(TIME_TEST)
+    retry_deadline_counts = 0;
+    /* Use the same clock for both limits so the PIT count stays current. */
+    if (hard_ms <= COUNT_DEADLINE_MAX_MS && retry_ms > COUNT_DEADLINE_MAX_MS)
+        retry_ms = COUNT_DEADLINE_MAX_MS;
+#endif
     if (hard_ms > 0) {
         clock_t now = engine_clock();
         deadline = now + ms_ticks(hard_ms);
         soft_deadline = soft_ms > 0 ? now + ms_ticks(soft_ms) : 0;
+        if (retry_ms > hard_ms) retry_deadline = now + ms_ticks(retry_ms);
 #if defined(__WATCOMC__) && !defined(TIME_TEST)
-        if (hard_ms <= COUNT_DEADLINE_MAX_MS && timing_search_start())
-            hard_deadline_counts = timing_search_counts()
-                                 + (u32)hard_ms * 1193UL;
-        else
+        if (hard_ms <= COUNT_DEADLINE_MAX_MS && timing_search_start()) {
+            u32 now_counts = timing_search_counts();
+            hard_deadline_counts = now_counts + (u32)hard_ms * 1193UL;
+            if (retry_ms > hard_ms)
+                retry_deadline_counts = now_counts + (u32)retry_ms * 1193UL;
+        } else
             hard_deadline_counts = 0;
 #endif
     } else {
@@ -130,6 +142,28 @@ void search_set_limits(i32 soft_ms, i32 hard_ms) {
         hard_deadline_counts = 0;
 #endif
     }
+}
+
+void search_set_limits(i32 soft_ms, i32 hard_ms) {
+    search_set_limits_with_retry(soft_ms, hard_ms, 0);
+}
+
+/* Switch to the retry cap just for the outstanding root iteration. */
+static i16 swap_retry_limit(void) {
+    clock_t saved;
+    if (vtime_mode) return vclock_swap_retry_limit();
+    if (!retry_deadline) return 0;
+    saved = deadline;
+    deadline = retry_deadline;
+    retry_deadline = saved;
+#if defined(__WATCOMC__) && !defined(TIME_TEST)
+    {
+        u32 saved_counts = hard_deadline_counts;
+        hard_deadline_counts = retry_deadline_counts;
+        retry_deadline_counts = saved_counts;
+    }
+#endif
+    return 1;
 }
 
 /* `go nodes N`: the whole move may search N nodes. think() turns the total
@@ -1209,6 +1243,7 @@ u16 think(Pos *p, i16 maxdepth) {
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
         i16 delta = ASP_DELTA;
+        i16 retry_active = 0;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
         } else if (deadline > 0 && search_clock() >= deadline) break;
@@ -1229,6 +1264,8 @@ u16 think(Pos *p, i16 maxdepth) {
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
                 fail_high_move = 0;
+                if (d >= 5 && !retry_active && !node_limit)
+                    retry_active = swap_retry_limit();
                 asp_lo -= delta;
                 if (asp_lo < -INF) asp_lo = -INF;
             } else {
@@ -1243,6 +1280,7 @@ u16 think(Pos *p, i16 maxdepth) {
             if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
             else delta *= 2;
         }
+        if (retry_active) swap_retry_limit();
         if (stop_now) {
             if (fail_high_move && !node_limit && (vtime_mode || deadline > 0))
                 bestm = fail_high_move;

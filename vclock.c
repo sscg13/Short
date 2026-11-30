@@ -98,6 +98,14 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     }
 }
 
+i32 time_retry_hard_ms(i32 remaining_ms, i32 soft_ms, i32 hard_ms) {
+    i32 available = remaining_ms > TIME_MARGIN_MS ? remaining_ms - TIME_MARGIN_MS : 1;
+    i32 extra = soft_ms / 4;
+    if (extra <= 0 || hard_ms <= soft_ms || hard_ms >= available) return 0;
+    if (extra > available - hard_ms) extra = available - hard_ms;
+    return hard_ms + extra;
+}
+
 #ifdef VCLOCK
 
 /* virtual period state: 40 moves in 2 h, then 20 moves per 1 h, repeating */
@@ -105,7 +113,7 @@ static i32 vperiod_ms;      /* virtual ms left in the current period */
 static i16 vperiod_left;    /* moves left in the current period */
 static i16 vperiod_started; /* first period not yet granted */
 
-static i64 vbudget_cyc, vsoft_cyc; /* weighted hard/soft limits */
+static i64 vbudget_cyc, vsoft_cyc, vretry_cyc; /* weighted time limits */
 
 typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
 /* Rescaled 2026-11-03 for -os: C-compiled rows x the C-only factor c, while
@@ -626,7 +634,7 @@ void vclock_newgame(void) {
 /* zero the per-move state and the weighted counters */
 void vclock_reset(void) {
     vtotal_nodes = 0;
-    vbudget_cyc = vsoft_cyc = 0;
+    vbudget_cyc = vsoft_cyc = vretry_cyc = 0;
     c_anodes = c_qnodes = c_nextmove = 0;
     c_make = c_undo = c_gen_moves = c_gen_caps = c_gen_quiets = 0;
     c_nn_make = c_nn_undo = c_nn_eval = c_refresh = c_flip = 0;
@@ -663,6 +671,21 @@ void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) {
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) {
     vsoft_cyc = (i64)soft_ms * vcpu_khz;
     vbudget_cyc = (i64)hard_ms * vcpu_khz;
+    vretry_cyc = 0;
+}
+
+void vclock_set_bank_limits(i32 soft_ms, i32 hard_ms) {
+    vclock_set_limits(soft_ms, hard_ms);
+    vretry_cyc = (i64)time_retry_hard_ms(vperiod_ms, soft_ms, hard_ms) * vcpu_khz;
+}
+
+i16 vclock_swap_retry_limit(void) {
+    i64 saved;
+    if (!vretry_cyc) return 0;
+    saved = vbudget_cyc;
+    vbudget_cyc = vretry_cyc;
+    vretry_cyc = saved;
+    return 1;
 }
 
 /* The soft target never interrupts a partially searched depth. */
@@ -689,7 +712,7 @@ i32 vclock_charge(void) {
     if (vperiod_ms < 0) vperiod_ms = 0;
     if (vperiod_left > 0) vperiod_left--;
     vtotal_nodes = 0;
-    vbudget_cyc = vsoft_cyc = 0;
+    vbudget_cyc = vsoft_cyc = vretry_cyc = 0;
     return vms;
 }
 
@@ -729,11 +752,22 @@ i16 vclock_selftest(void) {
     vclock_limits_ms(&soft, &hard);
     if (soft != 90000L || hard != 315000L || vperiod_left != 40) ++failures;
     bank = vperiod_ms;
-    vclock_set_limits(soft, hard);
+    vclock_set_bank_limits(soft, hard);
+    {
+        const VW *w = &vw_tab[vcpu_model];
+        i32 unit = (nnue_enabled ? w->rn : w->rm) + rep_cost[vcpu_model].fixed;
+        i64 standard = vbudget_cyc;
+        c_qnodes = (i32)((standard + unit - 1) / unit);
+        if (!vclock_budget_hit() || !vclock_swap_retry_limit() ||
+            vclock_budget_hit() || !vclock_soft_hit()) ++failures;
+        c_qnodes = (i32)((vbudget_cyc + unit - 1) / unit);
+        if (!vclock_budget_hit() || !vclock_swap_retry_limit() ||
+            vbudget_cyc != standard) ++failures;
+    }
     c_qnodes = 1000;
     spent = vclock_charge();
     if (spent <= 0 || vperiod_ms != bank - spent || vperiod_left != 39) ++failures;
-    if (vclock_soft_hit() || vclock_budget_hit()) ++failures;
+    if (vclock_soft_hit() || vclock_budget_hit() || vclock_swap_retry_limit()) ++failures;
     vclock_limits_ms(&soft, &hard);
     if (soft != (vperiod_ms / 39) / 2 ||
         hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2 + (vperiod_ms / 39) / 4) ++failures;
@@ -771,6 +805,8 @@ void vclock_newgame(void) { }
 void vclock_reset(void) { vtotal_nodes = 0; }
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) { *soft_ms = *hard_ms = 0; }
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
+void vclock_set_bank_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
+i16 vclock_swap_retry_limit(void) { return 0; }
 i16 vclock_soft_hit(void) { return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }

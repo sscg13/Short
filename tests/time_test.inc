@@ -32,6 +32,11 @@ int time_selftest(void) {
     time_test_fake_clock = 1;
     time_limits_ms(7200000L, 40, 0, &soft, &hard);
     tm_check(soft == 90000L && hard == 315000L, "2h/40 allocation");
+    tm_check(time_retry_hard_ms(7200000L, soft, hard) == 337500L,
+             "retry grants one eighth of the nominal slice");
+    tm_check(time_retry_hard_ms(335000L, soft, hard) == 334970L,
+             "retry leaves the output reserve in the bank");
+    tm_check(!time_retry_hard_ms(1000L, 970L, 970L), "retry skips fixed allocation");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
     time_limits_ms(1000, 40, 2000, &soft, &hard);
@@ -55,6 +60,16 @@ int time_selftest(void) {
     tm_check(vclock_selftest() == 0, "virtual boundaries/refills");
 
     vtime_mode = 0;
+    search_set_limits_with_retry(90000L, 315000L, 337500L);
+    {
+        clock_t original_deadline = deadline;
+        tm_check(swap_retry_limit() && deadline == original_deadline + ms_ticks(22500L),
+                 "real retry deadline uses original clock anchor");
+        tm_check(swap_retry_limit() && deadline == original_deadline,
+                 "real retry restores normal deadline");
+    }
+    search_set_limits(0, 0);
+    tm_check(!swap_retry_limit() && !deadline, "reset clears the retry deadline");
     /* Depth 2 crosses the 64-node real-clock poll in both eval modes. */
     tm_prepare(&p, bench_fens[1]);
     first = think(&p, 1);

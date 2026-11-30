@@ -191,12 +191,13 @@ static void xb_go(void) {
         if (vtime_mode) {
             vclock_limits_ms(&soft_ms, &hard_ms);
             vclock_reset();
-            vclock_set_limits(soft_ms, hard_ms);
+            vclock_set_bank_limits(soft_ms, hard_ms);
             search_set_limits(0, 0);
             dbgf("go(virtual): model=%d khz=%ld soft_ms=%ld hard_ms=%ld\n",
                  vcpu_model, (long)vcpu_khz, (long)soft_ms, (long)hard_ms);
         } else {
             i32 remaining_ms = xb_time_cs >= 0 ? xb_time_cs * 10 : 0;
+            i32 retry_ms = 0;
             if (xb_st > 0) {
                 /* Fixed move time is a cap, not a bank to borrow from. */
                 i32 available = (i32)xb_st * 1000;
@@ -208,8 +209,9 @@ static void xb_go(void) {
                     ? xb_level_mps - ((g_full > 0 ? g_full - 1 : 0) % xb_level_mps) : 40;
                 time_limits_ms(remaining_ms, moves_left, (i32)xb_level_inc * 1000,
                                &soft_ms, &hard_ms);
+                retry_ms = time_retry_hard_ms(remaining_ms, soft_ms, hard_ms);
             } else soft_ms = hard_ms = 3000 - TIME_MARGIN_MS;
-            search_set_limits(soft_ms, hard_ms);
+            search_set_limits_with_retry(soft_ms, hard_ms, retry_ms);
             dbgf("go: side=%d st=%d time_cs=%ld level=%d+%d soft_ms=%ld hard_ms=%ld\n",
                  gpos.side, xb_st, (long)xb_time_cs, xb_level_mps, xb_level_inc,
                  (long)soft_ms, (long)hard_ms);
@@ -369,7 +371,10 @@ static void uci_go(char *a) {
     if (vtime_mode) {
         vclock_limits_ms(&soft_ms, &hard_ms);
         vclock_reset();
-        vclock_set_limits(soft_ms, hard_ms);
+        if (!depth_seen && nodes <= 0 && movetime <= 0)
+            vclock_set_bank_limits(soft_ms, hard_ms);
+        else
+            vclock_set_limits(soft_ms, hard_ms);
         search_set_limits(0, 0);
     } else if (movetime > 0) {
         /* A fixed move time is a cap, not a bank to borrow from. */
@@ -384,7 +389,8 @@ static void uci_go(char *a) {
         i32 inc = gpos.side ? binc : winc;
         i16 ml = mtg > 0 ? mtg : 40;     /* no movestogo: OpenBench's 40/2h */
         time_limits_ms(remaining, ml, inc, &soft_ms, &hard_ms);
-        search_set_limits(soft_ms, hard_ms);
+        search_set_limits_with_retry(soft_ms, hard_ms, (!depth_seen && nodes <= 0)
+                                     ? time_retry_hard_ms(remaining, soft_ms, hard_ms) : 0);
     } else {
         search_set_limits(0, 0);
     }

@@ -200,6 +200,7 @@ extern u16 movebuf[32][256];            /* move lists, one row per search ply + 
 extern volatile i16 stop_now;
 extern clock_t deadline, soft_deadline; /* engine_clock() ticks; 0 = no limit */
 void search_set_limits(i32 soft_ms, i32 hard_ms);
+void search_set_limits_with_retry(i32 soft_ms, i32 hard_ms, i32 retry_ms);
 void search_set_node_limit(i32 nodes);  /* `go nodes N`; 0 = no limit */
 extern i16 post_on;
 /* 1 while the session speaks UCI (OpenBench/fastchess send `uci` first).
@@ -429,8 +430,11 @@ void vclock_reset(void);                /* reset per-move state + counters befor
    bounded by the bank minus reserve. The last move can use that whole bank. */
 void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
                     i32 *soft_ms, i32 *hard_ms);
+i32 time_retry_hard_ms(i32 remaining_ms, i32 soft_ms, i32 hard_ms);
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms); /* refills periods */
 void vclock_set_limits(i32 soft_ms, i32 hard_ms);
+void vclock_set_bank_limits(i32 soft_ms, i32 hard_ms);
+i16 vclock_swap_retry_limit(void);
 i16 vclock_soft_hit(void);             /* checked only after a completed depth */
 i16 vclock_budget_hit(void);           /* hard limit; checked during search */
 i32 vclock_elapsed_ms(void);           /* current move's modeled time; does not charge the bank */
