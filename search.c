@@ -531,7 +531,7 @@ static void sort_root(void) {
 static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd) {
     MGen mg;
     u16 m;
-    i16 in_check, legal = 0;
+    i16 us, in_check, legal = 0;
     Score stand, best = -INF;    /* fail-soft: return the true best found, even
                                     outside [alpha,beta] - gives the caller a
                                     tighter bound than a fail-hard clamp would. */
@@ -580,7 +580,9 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
     /* No repetition check here: captures (every non-evasion move) reset the
        halfmove clock, and the horizon position itself is checked in alphabeta
        before this call, which also carries the draw floor into the return. */
-    in_check = is_attacked(p, p->ks[p->side], p->side ^ 1);    if (!in_check) {
+    us = p->side;
+    in_check = is_attacked(p, p->ks[us], us ^ 1);
+    if (!in_check) {
         stand = evaluate(p);
         if (stand > best) best = stand;                            /* fail-soft baseline = stand-pat */
         if (stand >= beta) { return stand; }         /* stand-pat cutoff */
@@ -593,7 +595,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
        for this side. Outside check they are all captures or promotions. */
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;
-        i16 us, pt, child_half, legal_move = 0;
+        i16 pt, child_half, legal_move = 0;
         u16 from;
         Score score;
         if (stop_now) break;                     /* abort: stop trying moves at this node */
@@ -608,11 +610,10 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd)
         }
 #endif
         do_make(p, m, &u);
-        us = p->side ^ 1;
         if (!in_check && pt != 6 && (m & 0xF000U) != ((u16)MF_EP << 12) &&
             !sq_on_king_line(p, from, us))
             legal_move = 1;
-        else if (!is_attacked(p, p->ks[us], p->side))
+        else if (!is_attacked(p, p->ks[us], us ^ 1))
             legal_move = 1;
         if (legal_move) {
             legal = 1;
