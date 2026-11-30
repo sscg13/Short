@@ -268,6 +268,7 @@ u16 counter_move[64][12];
 u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
+static Score eval_path[MAXPLY];          /* -INF when static evaluation was skipped */
 
 /* A new game/position must not inherit ordering learned in earlier games. */
 void search_clear_ordering(void) {
@@ -828,20 +829,31 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        node is it trustworthy enough to prune on, so it is computed once here
        and shared by the two stages below. */
     if (!in_check && node_type != NODE_PV) {
-        Score eval;
+        Score eval, rfp_floor;
+        i16 rfp_cut;
         if (!tt.eval_valid) {
             tt.eval = evaluate(p);
             tt.eval_valid = 1;
             tt_store_eval(p, tt.slot, tt.eval);
         }
         eval = tt.eval;
+        eval_path[ply] = eval;
 
         /* reverse futility pruning. Skipped while in check (the eval is
            unreliable with the king exposed), at PV nodes (their score becomes a
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        rfp_floor = eval - depth * RFP_MARGIN;
+        rfp_cut = rfp_floor >= beta;
+        /* Rising evaluation across two real plies makes a shallow static
+           cutoff more credible. Read the ancestor only near the cutoff. */
+        if (!rfp_cut && depth <= 3 && rfp_floor + 25 >= beta && ply >= 3 &&
+            rep_n - rep_floor >= 3) {
+            Score previous = eval_path[ply - 2];
+            rfp_cut = previous != -INF && (i32)eval - previous >= 40;
+        }
+        if (rfp_cut) {
             i16 differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
@@ -888,7 +900,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 }
             }
         }
-    }
+    } else eval_path[ply] = -INF;
 
     if (ply) {
         u16 pm  = path_move[ply - 1];            /* the move that led here */
