@@ -438,13 +438,15 @@ static i16 king_ray_attacked(Pos *p, i16 king, i16 step, i16 by) {
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
     i16 from = mfrom(m), to = mto(m), us = p->side, them = us ^ 1;
     i16 king = p->ks[us], target = p->ks[them], king_move = TY(pc) == 6;
-    i16 legal = !king_move && !sq_on_king_line(p, from, us);
+    i16 step = king_ray[(u8)(from - king)];
+    i16 legal = !king_move && !step;
     i16 can_check = MAY_GIVE_CHECK(from, to, pc, target);
     i16 result = -1;
     if (legal && !can_check) return 0;
     p->board[from] = EMPTY;
     p->board[to] = pc;
-    if (legal || !is_attacked(p, king_move ? to : king, them)) {
+    if (legal || !(king_move ? is_attacked(p, to, them) :
+                               king_ray_attacked(p, king, step, them))) {
         result = 0;
         if (can_check) {
             /* The attack detector reads the attacking side's king square. */

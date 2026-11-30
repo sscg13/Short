@@ -282,8 +282,6 @@ enum {
     KING_WHITE_PAWN = 32,
     KING_BLACK_PAWN = 64
 };
-#define sq_on_king_line(p, sq, s) \
-    (king_line[(u8)((sq) - (p)->ks[(s)])] & KING_RAY)
 i16 gen_moves(Pos *p, u16 *list);
 #ifdef ASM_GENCAPS
 /* -AsmGenCaps builds: hand-written capture generator (gen_opt.asm).  The move
