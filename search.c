@@ -270,6 +270,8 @@ i8 reply_history[2][64][64];
    move two plies back. path_move/path_pc hold the move that led to each ply of
    the current search path, which is how a node finds both slots. */
 u16 counter_move[64][12];
+/* Stored only in the counter table. Quiet move flags are otherwise zero. */
+#define COUNTER_DEEP 0x1000U
 u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
@@ -923,7 +925,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         u16 pm  = path_move[ply - 1];            /* the move that led here */
         u16 pm2 = (ply >= 2) ? path_move[ply - 2] : 0;   /* our move before it */
         mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
-                  pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
+                  pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] & ~COUNTER_DEEP : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
         if (pm) mg.previous_to = (pm >> 6) & 0x3F;
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
@@ -1098,9 +1100,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         }
                         qhist_update(us, pc, m, dd, mg.previous_to);
                         /* Null moves have no reply-ordering slot. */
-                        if (path_move[ply - 1])
-                            counter_move[(path_move[ply - 1] >> 6) & 0x3F]
-                                        [CMI(path_pc[ply - 1])] = m;
+                        if (path_move[ply - 1]) {
+                            u16 *counter = &counter_move[(path_move[ply - 1] >> 6) & 0x3F]
+                                                        [CMI(path_pc[ply - 1])];
+                            if (depth > 1)
+                                *counter = m | COUNTER_DEEP;
+                            else if (!(*counter & COUNTER_DEEP))
+                                *counter = m;
+                        }
                         if (ply >= 2 && path_move[ply - 2])
                             follow_move[(path_move[ply - 2] >> 6) & 0x3F]
                                        [CMI(path_pc[ply - 2])] = m;
