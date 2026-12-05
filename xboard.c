@@ -160,6 +160,23 @@ static void apply_move(Pos *p, u16 m) {
     if (g_sigs_n < MAX_G_SIGS) g_sigs[g_sigs_n++] = pos_sig(p);
 }
 
+/* Allow another quarter of soft time in pawn-bearing endgames. A bank
+   with equal soft and hard limits already has the full allocation. */
+static i32 endgame_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
+    i16 sq, pieces = 0, has_pawn = 0;
+    i32 extra;
+    if (soft_ms >= hard_ms) return soft_ms;
+    for (sq = 0; sq < 128; sq += (sq & 7) == 7 ? 9 : 1) {
+        i16 piece = p->board[sq];
+        if (piece == EMPTY) continue;
+        if (++pieces > 12) return soft_ms;
+        has_pawn |= TY(piece) == 1;
+    }
+    if (!has_pawn) return soft_ms;
+    extra = soft_ms / 4;
+    return extra < hard_ms - soft_ms ? soft_ms + extra : hard_ms;
+}
+
 static void xb_go(void) {
     u16 *list = movebuf[28];
     i16 n = gen_moves(&gpos, list);
@@ -190,6 +207,7 @@ static void xb_go(void) {
         i32 soft_ms, hard_ms;
         if (vtime_mode) {
             vclock_limits_ms(&soft_ms, &hard_ms);
+            if (xb_st <= 0) soft_ms = endgame_soft_limit(&gpos, soft_ms, hard_ms);
             vclock_reset();
             vclock_set_limits(soft_ms, hard_ms);
             search_set_limits(0, 0);
@@ -208,6 +226,7 @@ static void xb_go(void) {
                     ? xb_level_mps - ((g_full > 0 ? g_full - 1 : 0) % xb_level_mps) : 40;
                 time_limits_ms(remaining_ms, moves_left, (i32)xb_level_inc * 1000,
                                &soft_ms, &hard_ms);
+                soft_ms = endgame_soft_limit(&gpos, soft_ms, hard_ms);
             } else soft_ms = hard_ms = 3000 - TIME_MARGIN_MS;
             search_set_limits(soft_ms, hard_ms);
             dbgf("go: side=%d st=%d time_cs=%ld level=%d+%d soft_ms=%ld hard_ms=%ld\n",
@@ -366,8 +385,11 @@ static void uci_go(char *a) {
         if (depth > DEFAULT_SEARCH_DEPTH) depth = DEFAULT_SEARCH_DEPTH;
     }
 
+    banked = !depth_seen && nodes <= 0 && movetime <= 0 &&
+             (vtime_mode || (gpos.side ? btime : wtime) >= 0);
     if (vtime_mode) {
         vclock_limits_ms(&soft_ms, &hard_ms);
+        if (banked) soft_ms = endgame_soft_limit(&gpos, soft_ms, hard_ms);
         vclock_reset();
         vclock_set_limits(soft_ms, hard_ms);
         search_set_limits(0, 0);
@@ -384,6 +406,7 @@ static void uci_go(char *a) {
         i32 inc = gpos.side ? binc : winc;
         i16 ml = mtg > 0 ? mtg : 40;     /* no movestogo: OpenBench's 40/2h */
         time_limits_ms(remaining, ml, inc, &soft_ms, &hard_ms);
+        if (banked) soft_ms = endgame_soft_limit(&gpos, soft_ms, hard_ms);
         search_set_limits(soft_ms, hard_ms);
     } else {
         search_set_limits(0, 0);
@@ -394,8 +417,6 @@ static void uci_go(char *a) {
     dbgf("uci go: side=%d depth=%d nodes=%ld mtg=%d soft_ms=%ld hard_ms=%ld\n",
          gpos.side, depth, (long)nodes, mtg, (long)soft_ms, (long)hard_ms);
 
-    banked = !depth_seen && nodes <= 0 && movetime <= 0 &&
-             (vtime_mode || (gpos.side ? btime : wtime) >= 0);
     m = think_banked(&gpos, depth, banked);
     if (vtime_mode) vclock_charge();
     search_set_limits(0, 0);
