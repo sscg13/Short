@@ -1001,7 +1001,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        a candidate best move, and a reduced root scout that fails low is
                        never re-searched, which measured -3.9 Elo when it was allowed
                        (artifacts/pv-lmr-2026-11-11/REPORT.md). A reduced search that beats
-                       alpha is re-searched at full depth. */
+                       alpha can trigger a full-depth re-search. */
                     i16 new_depth = depth - 1;
                     /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
                     if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
@@ -1017,10 +1017,21 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
-                        if (score > alpha)
-                            score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
-                        else
+                        if (score <= alpha) {
                             history_depth = new_depth + 1;
+                        } else {
+                            /* Confirm a narrow fail-high one ply below full depth
+                               when the original probe was reduced by two or more. */
+                            if (node_type != NODE_PV && !in_check &&
+                                new_depth < depth - 2 && score <= alpha + 32) {
+                                score = -alphabeta(p, depth - 2, -alpha - 1, -alpha,
+                                                  ply + 1, child_half, child_type);
+                                if (score <= alpha) history_depth = depth - 1;
+                            }
+                            if (score > alpha)
+                                score = -alphabeta(p, depth - 1, -alpha - 1, -alpha,
+                                                  ply + 1, child_half, child_type);
+                        }
                     } else
                         score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                     if (score > alpha && score < beta) {

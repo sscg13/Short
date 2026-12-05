@@ -574,15 +574,18 @@ i32 vclock_est_nps(i32 nodes) {
    The extra TT bank changes both residual rows on the new reference tree
    by 18/75/51/35 cycles per node.
 
+   Staged LMR verification was measured on the same depth-four tree.
+   All four CPU measurements retained the existing residual rows.
+
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   27684
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19989,  /* 80286 */
+    19996,  /* 80286 */
     64580,  /* 8088 */
-    55969,  /* 8086 */
-    31891,  /* 80186 */
+    55972,  /* 8086 */
+    31897,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
