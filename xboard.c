@@ -161,8 +161,8 @@ static void apply_move(Pos *p, u16 m) {
 }
 
 /* Save one eighth of soft time while both sides still have two
-   minor pieces on their starting squares. Keep full-bank limits. */
-static i32 opening_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
+   minor pieces on their starting squares, unless in check. */
+static i32 opening_soft_limit(Pos *p, i32 soft_ms, i32 hard_ms) {
     i16 white, black;
     if (soft_ms >= hard_ms) return soft_ms;
     white = (p->board[0x01] == WN) + (p->board[0x02] == WB) +
@@ -170,7 +170,8 @@ static i32 opening_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
     if (white < 2) return soft_ms;
     black = (p->board[0x71] == BN) + (p->board[0x72] == BB) +
             (p->board[0x75] == BB) + (p->board[0x76] == BN);
-    return black < 2 ? soft_ms : soft_ms - soft_ms / 8;
+    if (black < 2 || is_attacked(p, p->ks[p->side], p->side ^ 1)) return soft_ms;
+    return soft_ms - soft_ms / 8;
 }
 
 static void xb_go(void) {
