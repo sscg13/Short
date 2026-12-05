@@ -1007,7 +1007,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 if (first) {
                     /* Check a promising TT capture at a higher bound first.
                        The current TT entry keeps its original search depth. */
-                    if (depth >= PROBCUT_DEPTH && node_type == NODE_CUT && !in_check &&
+                    if (depth >= PROBCUT_DEPTH && node_type != NODE_PV && !in_check &&
                         m == ttm && flags == 0 && u.cap != EMPTY &&
                         tt.depth >= depth - PROBCUT_REDUCTION &&
                         (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
