@@ -376,6 +376,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
 #define PROBCUT_DEPTH 5
 #define PROBCUT_REDUCTION 3
 #define PROBCUT_MARGIN 120
+#define PROBCUT_DIRECT_MARGIN 180
 
 /* late move reduction. Default reduction comes from the log formula
    R = int(0.75 + ln(d)*ln(m)/2) (the Stockfish-shaped log curve), generated
@@ -1015,6 +1016,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY &&
                         rep_prev_path[rep_n - 1] == -1) {
                         Score raised_beta = beta + PROBCUT_MARGIN;
+                        /* A deeper TT result with extra margin is enough. */
+                        if (tt.depth >= depth - 1 && tt.score >= beta + PROBCUT_DIRECT_MARGIN) {
+                            undo_move(p, m, &u);
+                            rep_n--;
+                            return tt.score - PROBCUT_DIRECT_MARGIN;
+                        }
                         score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
                                            -raised_beta, 1 - raised_beta,
                                            ply + 1, child_half, child_type);
