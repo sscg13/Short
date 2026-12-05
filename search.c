@@ -968,7 +968,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 #ifdef SEE_TEST
                     ++st_pvs_tries;
 #endif
-                    if (!see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
+                    /* At the frontier, let a quiet killer reach quiescence
+                       even if its static exchange would lose material. */
+                    if (!(depth == 1 && captured == EMPTY && (m == mg.k0 || m == mg.k1)) &&
+                        !see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
                                          from, to, pc, captured)) {
                         i16 probe = pruning_probe(p, m, pc, captured);
                         PCOUNT(c_see_probe);
