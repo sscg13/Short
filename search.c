@@ -265,6 +265,12 @@ i8 _far reply_history[2][64][64];
 i8 reply_history[2][64][64];
 #endif
 
+/* Separate piece types at the same destination within the 64 reply rows.
+   Leave pawn destinations intact and permute the other piece types. */
+static const u8 reply_piece_xor[8] = {
+    0, 0, 0x15, 0x2A, 0x33, 0x0F, 0x3C, 0
+};
+
 /* counter/follow-up ordering: the quiet reply that last cut off a move.
    `counter_move` is keyed by the opponent's last move, `follow_move` by our own
    move two plies back. path_move/path_pc hold the move that led to each ply of
@@ -307,7 +313,7 @@ static i16 qhist_decay(i16 previous, i16 weight) {
 #endif
 
 /* Larger updates displace more of the earlier quiet-history evidence. */
-static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
+static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 reply_context) {
     i16 to = (m >> 6) & 0x3F;
     i16 *h = &qhist[side][TY(pc) - 1][to];
     i16 v = *h, weight;
@@ -315,8 +321,8 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
     if (delta < -QH_MAX) delta = -QH_MAX;
     weight = delta < 0 ? (i16)-delta : delta;
     *h = (i16)(v + delta - qhist_decay(v, weight));
-    if (previous_to >= 0) {
-        i8 *reply = &reply_history[side][previous_to][to];
+    if (reply_context >= 0) {
+        i8 *reply = &reply_history[side][reply_context][to];
         delta /= REPLY_HIST_SCALE;
         if (delta >  REPLY_HIST_MAX) delta =  REPLY_HIST_MAX;
         if (delta < -REPLY_HIST_MAX) delta = -REPLY_HIST_MAX;
@@ -919,7 +925,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
-        if (pm) mg.previous_to = (pm >> 6) & 0x3F;
+        if (pm)
+            mg.reply_context = ((pm >> 6) & 0x3F) ^ reply_piece_xor[TY(path_pc[ply - 1])];
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }
@@ -1071,7 +1078,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, dd, mg.previous_to);
+                        qhist_update(us, pc, m, dd, mg.reply_context);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -1086,7 +1093,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
                         qhist_update(us, pc, m, -(i16)(history_depth * history_depth),
-                                     mg.previous_to);
+                                     mg.reply_context);
                 }
             } else {
                 undo_move(p, m, &u);

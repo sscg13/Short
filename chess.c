@@ -878,7 +878,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->k1 = k1;
     g->cm = cm;
     g->fm = fm;
-    g->previous_to = -1;
+    g->reply_context = -1;
     g->caps_only = 0;
     g->defer_losing = 0;
 }
@@ -895,7 +895,7 @@ void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     if (in_check) {
         g->k0 = g->k1 = 0;
         g->cm = g->fm = 0;
-        g->previous_to = -1;
+        g->reply_context = -1;
     }
 }
 
@@ -1004,7 +1004,8 @@ u16 next_move(Pos *p, MGen *g) {
     case MG_QUIETS:
 quiets:
         if (g->idx == 0) {
-        const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
+            const i8 *reply = g->reply_context >= 0 ?
+                reply_history[p->side][g->reply_context] : 0;
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
