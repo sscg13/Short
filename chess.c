@@ -954,7 +954,14 @@ u16 next_move(Pos *p, MGen *g) {
                 if (mv == g->ttm) continue;               /* already tried */
                 PCOUNT(c_nm_capscan);
                 s = MVV_LVA(p, mv);
-                if (s > bscore) { bscore = s; best = i; }
+                /* Prefer taking the last mover when the capture scores tie. */
+                if (s > bscore ||
+                    (s == bscore && best >= 0 && !g->caps_only &&
+                     ((mv >> 6) & 0x3F) == g->previous_to &&
+                     ((g->list[best] >> 6) & 0x3F) != g->previous_to)) {
+                    bscore = s;
+                    best = i;
+                }
             }
             if (best < 0) break;
             m = g->list[best];
