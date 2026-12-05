@@ -878,6 +878,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->k1 = k1;
     g->cm = cm;
     g->fm = fm;
+    g->previous_to = -1;
     g->caps_only = 0;
     g->defer_losing = 0;
 }
@@ -894,6 +895,7 @@ void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     if (in_check) {
         g->k0 = g->k1 = 0;
         g->cm = g->fm = 0;
+        g->previous_to = -1;
     }
 }
 
@@ -1002,6 +1004,7 @@ u16 next_move(Pos *p, MGen *g) {
     case MG_QUIETS:
 quiets:
         if (g->idx == 0) {
+        const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
@@ -1014,15 +1017,17 @@ quiets:
 #endif
             for (i = 0; i < g->n; i++) {
                 u16 q = g->list[i];
+                i16 to = (q >> 6) & 0x3F;
                 i16 s;
                 PCOUNT(c_nm_qscan);
-                s = (*history)[TY(p->board[mfrom(q)]) - 1][(q >> 6) & 0x3F];
+                s = (*history)[TY(p->board[mfrom(q)]) - 1][to];
                 /* the replies that refuted the opponent's last move and our own
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
+                else if (reply) s += reply[to] * REPLY_HIST_SCALE;
                 qscore[i] = s;
             }
             sort_quiets(g->list, qscore, g->n);

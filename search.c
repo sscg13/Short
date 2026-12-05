@@ -259,6 +259,11 @@ static i16 pv_len[MAXPLY + 1];
 static u16 killers[MAXPLY][2];          /* two killer moves per ply (quiet only) */
 
 i16 qhist[2][6][64];   /* quiet-history: side, piece-type-1, to-square-compact */
+#if defined(__WATCOMC__) && defined(__I86__)
+i8 _far reply_history[2][64][64];
+#else
+i8 reply_history[2][64][64];
+#endif
 
 /* counter/follow-up ordering: the quiet reply that last cut off a move.
    `counter_move` is keyed by the opponent's last move, `follow_move` by our own
@@ -273,6 +278,7 @@ static i16 path_pc[MAXPLY];
 void search_clear_ordering(void) {
     memset(killers, 0, sizeof killers);
     memset(qhist, 0, sizeof qhist);
+    memset(reply_history, 0, sizeof reply_history);
     memset(counter_move, 0, sizeof counter_move);
     memset(follow_move, 0, sizeof follow_move);
 }
@@ -301,13 +307,23 @@ static i16 qhist_decay(i16 previous, i16 weight) {
 #endif
 
 /* Larger updates displace more of the earlier quiet-history evidence. */
-static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
-    i16 *h = &qhist[side][TY(pc) - 1][(m >> 6) & 0x3F];
+static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
+    i16 to = (m >> 6) & 0x3F;
+    i16 *h = &qhist[side][TY(pc) - 1][to];
     i16 v = *h, weight;
     if (delta >  QH_MAX) delta =  QH_MAX;
     if (delta < -QH_MAX) delta = -QH_MAX;
     weight = delta < 0 ? (i16)-delta : delta;
     *h = (i16)(v + delta - qhist_decay(v, weight));
+    if (previous_to >= 0) {
+        i8 *reply = &reply_history[side][previous_to][to];
+        delta /= REPLY_HIST_SCALE;
+        if (delta >  REPLY_HIST_MAX) delta =  REPLY_HIST_MAX;
+        if (delta < -REPLY_HIST_MAX) delta = -REPLY_HIST_MAX;
+        weight = delta < 0 ? (i16)-delta : delta;
+        v = *reply;
+        *reply = (i8)(v + delta - v * weight / REPLY_HIST_MAX);
+    }
 }
 
 #define MAX_QDEPTH 8    /* longest capture chain past the search leaf; guards against
@@ -903,6 +919,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
+        if (pm) mg.previous_to = (pm >> 6) & 0x3F;
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }
@@ -1054,7 +1071,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, dd);
+                        qhist_update(us, pc, m, dd, mg.previous_to);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -1068,7 +1085,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
-                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
+                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth),
+                                     mg.previous_to);
                 }
             } else {
                 undo_move(p, m, &u);
