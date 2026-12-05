@@ -857,6 +857,7 @@ static void hmirror_pos(Pos *dst, const Pos *src) {
 
 #endif /* NN_TEST helpers */
 
+#ifdef MICROBENCH
 /* Forward-pass micro-benchmark (`chess fbench`): times the live forward pass
    alone, so it can be priced apart from the materialize/batch path that nbench
    folds into its eval loop. DOS: the generated product-table routine (markers
@@ -1021,6 +1022,7 @@ int nnue_bench(void) {
     nnue_active = 0;
     return 0;
 }
+#endif /* MICROBENCH */
 
 #ifdef NN_TEST
 /* NN_TEST oracle for the host build: the independent raw response multiply the

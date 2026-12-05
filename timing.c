@@ -21,6 +21,18 @@
 
 #include "engine.h"
 
+u32 timing_centiseconds(clock_t elapsed) {
+    if (elapsed == 0) return 0;
+    return (u32)(elapsed / CLOCKS_PER_SEC) * 100UL
+         + (u32)(((u64)(elapsed % CLOCKS_PER_SEC) * 100UL + CLOCKS_PER_SEC / 2)
+                 / CLOCKS_PER_SEC);
+}
+
+u32 timing_nps(u32 nodes, clock_t elapsed) {
+    if (elapsed == 0) return 0;
+    return (u32)((u64)nodes * CLOCKS_PER_SEC / (u64)elapsed);
+}
+
 #if defined(__WATCOMC__) && !defined(__386__)
 
 #include <dos.h>

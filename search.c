@@ -1106,7 +1106,7 @@ void search_root(Pos *p, i16 maxdepth) {
         i16 delta = ASP_DELTA;
         i16 bf = 0, bt = 0;
         clock_t t0, t1;
-        double secs;
+        u32 centis;
 
         if (prev > -(MATE - MAXPLY) && prev < MATE - MAXPLY) {
             asp_lo = prev - delta;
@@ -1133,9 +1133,10 @@ void search_root(Pos *p, i16 maxdepth) {
         prev = bestscore = bsc;
         bf = mfrom(bm); bt = mto(bm);
         t1 = engine_clock();
-        secs = (double)(t1 - t0) / (double)CLOCKS_PER_SEC;
-        printf("depth %2d  score %5d  move %02X%02X  %8ld nodes  %7.2fs\n",
-               d, bestscore, bf, bt, (long)nodes_search, secs);
+        centis = timing_centiseconds(t1 - t0);
+        printf("depth %2d  score %5d  move %02X%02X  %8ld nodes  %4lu.%02lus\n",
+               d, bestscore, bf, bt, (long)nodes_search,
+               (unsigned long)(centis / 100), (unsigned long)(centis % 100));
     }
     nnue_active = 0;
 }
@@ -1383,7 +1384,6 @@ int bench(int depth) {
     i32 total_nodes = 0;
 #ifndef VCLOCK
     clock_t b0, b1;
-    double bsecs;
 #if defined(TIMING_DETAIL) && defined(__WATCOMC__)
     u32 bios0, bios1;
     u32 cnt0, cnt1;
@@ -1412,7 +1412,7 @@ int bench(int depth) {
         Score bestscore = -INF, prev = -INF;
         i16 bf = 0, bt = 0;
         clock_t t0, t1;
-        double secs;
+        u32 centis;
 
         MAME_MARK(0x50);
         parse_fen(&p, bench_fens[i]);
@@ -1459,10 +1459,11 @@ int bench(int depth) {
         MAME_MARK(0x53);
         nnue_active = 0;
         t1 = engine_clock();
-        secs = (double)(t1 - t0) / (double)CLOCKS_PER_SEC;
+        centis = timing_centiseconds(t1 - t0);
         total_nodes += pos_nodes;
-        printf("position %2d/%d  depth %2d  score %5d  move %02X%02X  n=%10ld  t=%7.2fs\n",
-               i + 1, BENCH_N, depth, bestscore, bf, bt, (long)pos_nodes, secs);
+        printf("position %2d/%d  depth %2d  score %5d  move %02X%02X  n=%10ld  t=%4lu.%02lus\n",
+               i + 1, BENCH_N, depth, bestscore, bf, bt, (long)pos_nodes,
+               (unsigned long)(centis / 100), (unsigned long)(centis % 100));
     }
     MAME_MARK(0x31);
 #ifndef VCLOCK
@@ -1471,7 +1472,6 @@ int bench(int depth) {
     bios1 = timing_bios_ticks();
     cnt1 = timing_counts();
 #endif
-    bsecs = (double)(b1 - b0) / (double)CLOCKS_PER_SEC;
 #ifdef TIMING_DETAIL
     printf("bench raw_ms=%ld clock_hz=%ld\n",
            (long)(b1 - b0), (long)CLOCKS_PER_SEC);
@@ -1501,7 +1501,7 @@ int bench(int depth) {
        x1000 so OpenBench displays it as X.XX million. */
     printf("NPS: %ld\n", (long)(vclock_est_nps(total_nodes) * 1000));
 #else
-    printf("NPS: %ld\n", (long)(total_nodes / (bsecs > 0.0 ? bsecs : 1.0)));
+    printf("NPS: %ld\n", b1 > b0 ? (long)timing_nps(total_nodes, b1 - b0) : (long)total_nodes);
 #endif
     return 0;
 }
@@ -1530,7 +1530,7 @@ int profile(int depth) {
     i16 i, d, k;
     i32 total_nodes = 0;
     clock_t b0, b1;
-    double bsecs;
+    u32 centis;
 
     if (depth < 1) depth = BENCH_DEPTH;
     if (depth > 20) depth = 20;
@@ -1610,11 +1610,12 @@ int profile(int depth) {
                (long)(c_tt_probe - s_tp), (long)(c_tt_store - s_ts));
     }
     b1 = engine_clock();
-    bsecs = (double)(b1 - b0) / (double)CLOCKS_PER_SEC;
+    centis = timing_centiseconds(b1 - b0);
 
-    printf("profile depth=%d nodes=%ld time=%.2fs nps=%ld\n",
-           depth, (long)total_nodes, bsecs,
-           (long)(total_nodes / (bsecs > 0.0 ? bsecs : 1.0)));
+    printf("profile depth=%d nodes=%ld time=%lu.%02lus nps=%ld\n",
+           depth, (long)total_nodes,
+           (unsigned long)(centis / 100), (unsigned long)(centis % 100),
+           b1 > b0 ? (long)timing_nps(total_nodes, b1 - b0) : (long)total_nodes);
     printf("profile alphabeta=%ld qsearch=%ld next_move=%ld\n",
            (long)c_anodes, (long)c_qnodes, (long)c_nextmove);
     printf("profile make=%ld undo=%ld gen_moves=%ld gen_caps=%ld gen_quiets=%ld\n",
@@ -1734,6 +1735,7 @@ int tt_bench(void) {
 /* Averages over all 8 bench positions (they vary in density 5-48      */
 /* moves). NNUE off. Prints ms/1000 calls; cycles/call = ms*clock_MHz.  */
 /* ------------------------------------------------------------------ */
+#ifdef MICROBENCH
 int sbench(void) {
     static Pos pos;
     static u16 list[256];
@@ -1844,6 +1846,7 @@ int sbench(void) {
 #endif
     return 0;
 }
+#endif /* MICROBENCH */
 
 
 #ifdef REP_TEST

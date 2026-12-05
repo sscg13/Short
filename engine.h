@@ -211,6 +211,14 @@ void timing_init(void);              /* one-time: 8253/8254 ch0 mode 2 on DOS */
 clock_t engine_clock(void);          /* monotonic, CLOCKS_PER_SEC units */
 u32 timing_counts(void);             /* PIT counts, 0.838 us each (wraps ~60 min) */
 u64 timing_cycles(void);             /* native x86 TSC; host microbenchmarks only */
+u32 timing_centiseconds(clock_t elapsed); /* rounded, for diagnostic output */
+u32 timing_nps(u32 nodes, clock_t elapsed); /* zero when no tick has elapsed */
+
+/* Native builds and Nimbus marker builds include the microbenchmarks. A DOS
+   build without markers includes them only when requested. */
+#if (!defined(__WATCOMC__) || defined(__386__) || defined(MAME_MARKERS)) && !defined(MICROBENCH)
+#define MICROBENCH
+#endif
 
 /* Microbenchmark clock (`sbench`, `nbench`, `fbench`). The 16-bit target has
    engine_clock() at 0.838 us and accumulates milliseconds; a host clock()
@@ -331,7 +339,9 @@ int tt_bench(void);
 #endif
 int bench(int depth);
 int profile(int depth);
+#ifdef MICROBENCH
 int sbench(void);
+#endif
 #ifdef TIME_TEST
 int time_selftest(void);
 i16 vclock_selftest(void);
@@ -379,8 +389,10 @@ void nnue_tables_init(void);   /* one-time table builds (rowtab/fwd/castle) afte
 #ifdef NN_TEST
 int nnue_selftest(const char *fen);
 #endif
+#ifdef MICROBENCH
 int nnue_bench(void);
 int nnue_fwd_bench(void);   /* forward-pass micro-benchmark (fbench) */
+#endif
 
 /* Memory budget probe (mem.c): `chess memprobe`.  On the 16-bit target it reads
    the live DOS memory map; on the host build it predicts the image's free space

@@ -97,21 +97,20 @@ int perft_selftest(int argc, char **argv) {
     }
 
     for (i = 1; i <= depth; i++) {
-        u32 want, got;
+        u32 want, got, centis;
         i32 nodes;
         clock_t t0, t1;
-        double secs;
 
         t0 = engine_clock();
         nodes = perft(&pos, i);
         t1 = engine_clock();
-        secs = (double)(t1 - t0) / (double)CLOCKS_PER_SEC;
+        centis = timing_centiseconds(t1 - t0);
         got = (u32)nodes;
         want = (test >= 0 && test <= 5) ? perft_expv[test][i - 1] : 0;
         if (want && got != want) bad = 1;
-        printf("perft(%d)=%lu  %8.2fs  %6lu nps  %s\n",
-               i, (unsigned long)got, secs,
-               secs > 0 ? (unsigned long)((double)nodes / secs) : 0UL,
+        printf("perft(%d)=%lu  %5lu.%02lus  %6lu nps  %s\n",
+               i, (unsigned long)got, (unsigned long)(centis / 100),
+               (unsigned long)(centis % 100), (unsigned long)timing_nps(got, t1 - t0),
                (want && got != want) ? "*** WRONG ***" : "ok");
     }
     return bad;

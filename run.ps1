@@ -4,6 +4,7 @@ param(
     [string]$Cycles = "max",
     [string]$Fen = "",
     [switch]$Profile,  # -Profile: build with -DPROFILE so `chess profile` works
+    [switch]$MicroBench,   # -MicroBench: include sbench, nbench and fbench
     [switch]$NoAsmAttack,  # -NoAsmAttack: C is_attacked (pre-adoption baseline)
     [switch]$NoAsmGenCaps, # -NoAsmGenCaps: C gen_caps (pre-adoption baseline)
     [switch]$PerftTest,    # -PerftTest: include the perft test CLI
@@ -19,6 +20,7 @@ $dosbox = "C:\Users\ckbao\AppData\Local\Programs\DOSBox Staging\dosbox.exe"
 pushd $root
 $buildArgs = @("-Model", $Model)
 if ($Profile)       { $buildArgs += "-Profile" }
+if ($MicroBench)    { $buildArgs += "-MicroBench" }
 if ($NoAsmAttack)   { $buildArgs += "-NoAsmAttack" }
 if ($NoAsmGenCaps)  { $buildArgs += "-NoAsmGenCaps" }
 if ($PerftTest)     { $buildArgs += "-PerftTest" }

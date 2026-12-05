@@ -47,8 +47,7 @@ ifeq ($(DBGLOG),1)
 override CFLAGS += -DDBG_LOG
 endif
 override CFLAGS += -DNN_EMBED_FILE=$(EVALFILE)
-# OpenBench uses the ordinary native Makefile build. DOS release stays fixed;
-# build.ps1 only adds TUNE on an explicit -Tune diagnostic build.
+# OpenBench uses the native Makefile build. DOS uses compiled constants.
 # Shared objects do not track flags: changing TUNE, VCLOCK, DBGLOG or any test
 # define requires -B or make clean.
 TUNE    ?= 1

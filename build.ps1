@@ -3,8 +3,8 @@ param(
     [switch]$Profile,    # -Profile: build with -DPROFILE so `chess profile` works
     [switch]$NoNNUE,     # -NoNNUE: build with -DNO_NNUE (material eval, no net load)
     [switch]$MameMarkers, # -MameMarkers: emit port-E9 calibration markers
+    [switch]$MicroBench,  # -MicroBench: include sbench, nbench and fbench
     [switch]$TimingDetail, # -TimingDetail: print unrounded emulator timing totals
-    [switch]$Tune,        # -Tune: expose search parameters for SPSA validation
     [switch]$NoAsmAttack,  # -NoAsmAttack: compile the C is_attacked instead of
                            # attack_opt.asm (kept to reproduce pre-adoption numbers)
     [switch]$NoAsmGenCaps, # -NoAsmGenCaps: compile the C gen_caps instead of gen_opt.asm
@@ -24,8 +24,10 @@ param(
                             # (test scaffolding only)
     [switch]$DebugLog,      # -DebugLog: write the protocol log (chess_debug_*.txt)
                             # (diagnostic only)
-    [switch]$PerftTest      # -PerftTest: compile tests/perft_test.inc and `chess perft`
+    [switch]$PerftTest,    # -PerftTest: compile tests/perft_test.inc and `chess perft`
                            # (test scaffolding only)
+    [switch]$NoAsmSee,     # use the C least-valuable-attacker scan
+    [switch]$SeeDiff       # compare each assembly attacker selection against C
 )
 
 # The two hand-written ports are the default 16-bit hot paths: measured on the
@@ -33,6 +35,7 @@ param(
 # bench tree (see artifacts/gencaps-asm-2026-11-04 and artifacts/attack-asm-2026-11-04).
 $asmAttack  = -not $NoAsmAttack
 $asmGenCaps = -not $NoAsmGenCaps
+$asmSee     = -not $NoAsmSee -or $SeeDiff
 if ($AtkDiff)     { $asmAttack  = $true }
 if ($GenCapsDiff) { $asmGenCaps = $true }
 
@@ -66,8 +69,8 @@ foreach ($s in $sources) {
     if ($Profile) { $flags += "-DPROFILE" }
     if ($NoNNUE)  { $flags += "-DNO_NNUE" }
     if ($MameMarkers) { $flags += "-DMAME_MARKERS" }
+    if ($MicroBench) { $flags += "-DMICROBENCH" }
     if ($TimingDetail) { $flags += "-DTIMING_DETAIL" }
-    if ($Tune) { $flags += "-DTUNE" }
     if ($asmAttack) { $flags += "-DASM_ISATTACKED" }
     if ($AtkDiff) { $flags += "-DATK_DIFF" }
     if ($asmGenCaps) { $flags += "-DASM_GENCAPS" }
@@ -77,6 +80,8 @@ foreach ($s in $sources) {
     if ($NoAsmPlan) { $flags += "-DNNUE_DISABLE_ASM_PLAN" }
     if ($PlanDiff) { $flags += "-DNN_PLAN_DIFF" }
     if ($PerftTest) { $flags += "-DPERFT_TEST" }
+    if ($asmSee)  { $flags += "-DASM_SEE" }
+    if ($SeeDiff) { $flags += "-DSEE_DIFF" }
     if ($NNTest)   { $flags += "-DNN_TEST" }
     if ($DebugLog) { $flags += "-DDBG_LOG" }
     & "$ow\binnt\wcc.exe" @flags $s
@@ -108,6 +113,12 @@ if (-not $NoAsmPlan) {
     & "$ow\binnt\wasm.exe" "nnue_plan.asm"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $objs += "nnue_plan.obj"
+}
+
+if ($asmSee) {
+    & "$ow\binnt\wasm.exe" "see_opt.asm"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $objs += "see_opt.obj"
 }
 
 # live DOS memory map for `chess memprobe` (see memprobe.asm and mem.c)

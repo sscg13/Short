@@ -2,6 +2,11 @@
 
 #include "engine.h"
 
+#ifdef ASM_SEE
+#include <stddef.h>
+typedef char see_asm_king_offset_must_match[(offsetof(Pos, ks) == 262) ? 1 : -1];
+#endif
+
 #ifdef MAME_MARKERS
 #include <conio.h>
 void mame_mark(u8 id) { outp(0x00e9, id); }
@@ -375,7 +380,14 @@ i16 is_attacked(Pos *p, i16 sq, i16 by) {
 /* Test a recapture using board-only changes: no Zobrist or NNUE work. This
    rejects pinned attackers and unsafe king captures, including pins revealed
    by earlier exchanges. The caller's position is restored before returning. */
-static i16 see_legal(Pos *p, i16 from, i16 to, i16 side) {
+#ifdef ASM_SEE
+/* Register contract used by see_opt.asm's legality callback. */
+i16 see_legal(Pos *p, i16 from, i16 to, i16 side);
+#pragma aux see_legal parm [ax dx] [bx] [cx] [si] value [ax] modify [ax bx cx dx ds es]
+#else
+static
+#endif
+i16 see_legal(Pos *p, i16 from, i16 to, i16 side) {
     i16 pc = p->board[from], cap = p->board[to], king = p->ks[side];
     i16 legal;
     p->board[from] = EMPTY;
@@ -389,12 +401,12 @@ static i16 see_legal(Pos *p, i16 from, i16 to, i16 side) {
 /* Least valuable LEGAL attacker of to. Probe outwards from the destination
    instead of sweeping the whole board. Re-scanning after each removal exposes
    sliding x-rays without a bitboard, piece list, or persistent scratch data. */
-static i16 see_lva(Pos *p, i16 to, i16 side) {
+#if !defined(ASM_SEE) || defined(SEE_DIFF)
+static i16 see_lva_c(Pos *p, i16 to, i16 side) {
     i16 i, from, pc, type, best = -1, value = 1000;
     i16 col = side ? 8 : 0, pawn = side ? BP : WP;
     i16 back = side ? 16 : -16;
     const u8 *board_bytes = (const u8 *)&p->board;
-    PCOUNT(c_see_step);
     from = to + back - 1;
     if (!(from & 0x88) && p->board[from] == pawn && see_legal(p, from, to, side))
         return from;
@@ -444,6 +456,30 @@ static i16 see_lva(Pos *p, i16 to, i16 side) {
         return from;
     return -1;
 }
+#endif
+
+#ifdef ASM_SEE
+i16 see_lva_asm(Pos *p, i16 to, i16 side);
+#pragma aux see_lva_asm parm [ax dx] [bx] [cx] value [ax] modify [ax bx cx dx ds es]
+#endif
+
+#if defined(SEE_DIFF) && defined(ASM_SEE)
+static i16 see_lva_diff(Pos *p, i16 to, i16 side) {
+    i16 expected = see_lva_c(p, to, side);
+    i16 actual = see_lva_asm(p, to, side);
+    if (actual != expected) {
+        printf("SEE attacker mismatch: to=%02X side=%d C=%d asm=%d\n",
+               to, side, expected, actual);
+        exit(1);
+    }
+    return actual;
+}
+#define see_lva see_lva_diff
+#elif defined(ASM_SEE)
+#define see_lva see_lva_asm
+#else
+#define see_lva see_lva_c
+#endif
 
 /* Threshold static exchange evaluation for ordinary captures and quiets. The balance
    alternates between sides; once the next capture cannot change the sign, stop.
@@ -477,7 +513,7 @@ i16 see_ge_ordinary(Pos *p, i16 threshold, i16 from, i16 to, i16 pc, i16 cap) {
     squares[0] = from; pieces[0] = pc;
     p->board[from] = EMPTY; p->board[to] = pc;
     side = p->side ^ 1;
-    while ((from = see_lva(p, to, side)) >= 0) {
+    while ((PCOUNT(c_see_step), from = see_lva(p, to, side)) >= 0) {
         pc = p->board[from];
         if (TY(pc) == 1 && (to >> 4) == (side ? 0 : 7)) {
             result = 1; break;
@@ -1461,16 +1497,18 @@ int main(int argc, char **argv) {
     i16 j, nn_log = 1;
     Pos pos;
 
+#if !defined(__WATCOMC__) || !defined(__I86__)
     /* Metadata export must work without loading a network or printing a banner. */
     if (argc > 1 && strcmp(argv[1], "spsa") == 0) {
 #ifdef TUNE
         search_tune_spsa();
         return 0;
 #else
-        fprintf(stderr, "SPSA options disabled; rebuild with TUNE=1 or -Tune.\n");
+        fprintf(stderr, "SPSA options disabled; rebuild with TUNE=1.\n");
         return 1;
 #endif
     }
+#endif
 
     mvv_build();   /* one-time MVV-LVA table (dedicated init) */
     king_line_build(); /* one-time legality lookup (dedicated init) */
@@ -1537,6 +1575,7 @@ int main(int argc, char **argv) {
     if (argc > 1 && strcmp(argv[1], "memprobe") == 0)
         return mem_probe();
 
+#ifdef MICROBENCH
     if (argc > 1 && strcmp(argv[1], "fbench") == 0)
         return nnue_fwd_bench();
 
@@ -1545,6 +1584,7 @@ int main(int argc, char **argv) {
 
     if (argc > 1 && strcmp(argv[1], "sbench") == 0)
         return sbench();
+#endif
 
 #ifdef MAME_MARKERS
     if (argc > 1 && strcmp(argv[1], "ttbench") == 0)
@@ -1576,7 +1616,7 @@ int main(int argc, char **argv) {
         return moveset_check(&q);
     }
 
-    if (argc > 1 && argv[1][0] == 's') {
+    if (argc > 1 && (strcmp(argv[1], "s") == 0 || strcmp(argv[1], "search") == 0)) {
         int s_depth = 5;
         test = 0;
         if (argc > 2) s_depth = atoi(argv[2]);

@@ -1,6 +1,11 @@
 #ifndef TUNE_H
 #define TUNE_H
 
+/* The 16-bit build always uses compiled search constants. */
+#if defined(__WATCOMC__) && defined(__I86__)
+#undef TUNE
+#endif
+
 /* Single source for search defaults and OpenBench SPSA input. Bounds and
    C_end are starting suggestions, not the result of a strength experiment.
    Q8 LMR values mean base/256 + scale/256 * ln(depth)*ln(move_count). */
@@ -23,7 +28,7 @@ void search_tune_spsa(void);
 /* 0: unknown name, 1: accepted, -1: invalid value (no state changed). */
 i16 search_tune_option(const char *name, const char *value);
 #else
-/* No parameter storage, registry, parsing or option strings in DOS release. */
+/* Compile-time defaults need no parameter storage or option registry. */
 #define TUNE_DECLARE(name, value, min, max, step) enum { name = value };
 SEARCH_TUNABLES(TUNE_DECLARE)
 #undef TUNE_DECLARE
