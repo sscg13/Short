@@ -106,6 +106,7 @@ typedef struct {
     u16 k0, k1;       /* killer moves (0 = none) */
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
+    i16 previous_to;  /* compact destination of the previous move, or -1 */
     i16 caps_only;    /* stop after the captures stage (quiescence) */
     i16 defer_losing; /* try killers before selected SEE-losing captures */
     i16 capture_end;  /* start of deferred captures in the active list */
@@ -322,8 +323,16 @@ void search_clear_ordering(void);  /* clear killers and quiet history on game/po
    strictly below any stored value so no valid quiet is ever skipped. */
 #define QH_MAX 512
 extern i16 qhist[2][6][64];
-#define CM_BONUS (QH_MAX + 2)     /* ranks the counter move first among quiets */
-#define FM_BONUS (QH_MAX + 1)     /* and the follow-up move second */
+#define REPLY_HIST_MAX 64
+#define REPLY_HIST_SCALE 4
+/* Side to move, opponent's last destination, and the reply destination. */
+#if defined(__WATCOMC__) && defined(__I86__)
+extern i8 _far reply_history[2][64][64];
+#else
+extern i8 reply_history[2][64][64];
+#endif
+#define FM_BONUS (QH_MAX + REPLY_HIST_SCALE * REPLY_HIST_MAX + 1)
+#define CM_BONUS (FM_BONUS + 1)  /* both replies outrank ordinary history */
 /* counter/follow-up ordering: for each previous move (destination in compact
    0..63, moving piece type-1 + 6 for black) the quiet reply that last cut it
    off. `counter_move` is keyed by the opponent's last move, `follow_move` by
