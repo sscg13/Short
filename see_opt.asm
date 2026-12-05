@@ -34,7 +34,7 @@ next:
 
 ; Queen or the other slider for this direction. DL is the queen code.
 RAY     MACRO   stride,piece
-        LOCAL   scan,qualifies,next
+        LOCAL   scan,qualifies,remember,next
         mov     bx,di
 scan:
         add     bx,stride
@@ -54,6 +54,15 @@ scan:
 qualifies:
         call    legal_attacker
         jz      next
+        IF      piece EQ 3
+        ; Only a bishop or queen reaches this branch. Bishops (3 or 11)
+        ; have bit 2 clear. The first legal bishop wins after pawn/knight
+        ; probes, so no later ray can change the selected square.
+        test    al,4
+        jnz     remember
+        jmp     selected
+remember:
+        ENDIF
         mov     [bp+see_best],bx
         mov     ch,al
 next:
