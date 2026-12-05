@@ -264,6 +264,7 @@ i8 _far reply_history[2][64][64];
 #else
 i8 reply_history[2][64][64];
 #endif
+static u8 reply_history_age;
 
 /* counter/follow-up ordering: the quiet reply that last cut off a move.
    `counter_move` is keyed by the opponent's last move, `follow_move` by our own
@@ -279,6 +280,7 @@ void search_clear_ordering(void) {
     memset(killers, 0, sizeof killers);
     memset(qhist, 0, sizeof qhist);
     memset(reply_history, 0, sizeof reply_history);
+    reply_history_age = 0;
     memset(counter_move, 0, sizeof counter_move);
     memset(follow_move, 0, sizeof follow_move);
 }
@@ -1231,6 +1233,19 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             for (kind = 0; kind < 6; kind++)
                 for (square = 0; square < 64; square++)
                     qhist[side][kind][square] /= 2;
+    }
+    /* Age 16 previous-destination rows per color on each search,
+       so every row is halved once per four searches. */
+    {
+        i16 side, previous_to, to, first = reply_history_age * 16;
+        for (side = 0; side < 2; ++side) {
+            for (previous_to = first; previous_to < first + 16; ++previous_to) {
+                i8 *row = reply_history[side][previous_to];
+                for (to = 0; to < 64; ++to)
+                    row[to] /= 2;
+            }
+        }
+        reply_history_age = (u8)((reply_history_age + 1) & 3);
     }
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;

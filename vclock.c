@@ -198,8 +198,8 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    part of the plan cost they carry is unchanged in kind. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   1995,   2574,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4817,   5822,   2246,   2389 }, /* 8088 */
+    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   1993,   2572,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4811,   5816,   2246,   2389 }, /* 8088 */
     {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3753,   4881,   1915,   2011 }, /* 8086 */
     {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2930,   3503,   1181,   1228 }, /* 80186 */
 };
@@ -577,13 +577,16 @@ i32 vclock_est_nps(i32 nodes) {
    Reply history with the extra TT bank changes both residual rows
    by 72/253/228/121 cycles per node.
 
+   Aging quiet reply history changes both residual rows on the measured search tree
+   by -2/-6/0/0 cycles per node.
+
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
 #define VCLOCK_CAL_NODES   28419
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    20027,  /* 80286 */
-    64712,  /* 8088 */
+    20025,  /* 80286 */
+    64706,  /* 8088 */
     56084,  /* 8086 */
     31956,  /* 80186 */
 };
