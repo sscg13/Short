@@ -202,6 +202,22 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        p.sig = 0xC000;
+        original.sig = 0xD000;
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        st_check(!tt_probe(&original, 0, &hit), "TT extra bank starts empty");
+        tt_store_eval(&original, hit.slot, 12);
+        st_check(tt_probe(&original, 0, &hit) && hit.eval_valid && hit.eval == 12,
+                 "TT extra bank preserves static eval in the probed slot");
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered && hit.depth == 7,
+                 "TT extra bank keeps the matching primary-bank index independent");
+        original.sig = 0xD3FF;
+        tt_store(&original, replacement, 9, 10, TT_EXACT, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.move == replacement && hit.depth == 9,
+                 "TT stores the final extra-bank entry");
+        tt_clear();
+        st_check(!tt_probe(&p, 0, &hit) && !tt_probe(&original, 0, &hit),
+                 "TT clear empties both banks");
     }
     nnue_active = 0;
     printf("searchtest: checks=%d failures=%d\n", st_checks, st_fails);

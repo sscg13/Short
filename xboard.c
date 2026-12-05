@@ -424,7 +424,7 @@ static void xb_option(const char *nm, const char *val) {
     if (strcmp(lo, "threads") == 0) {
         /* single-threaded by design; accepted for OpenBench, ignored */
     } else if (strcmp(lo, "hash") == 0) {
-        /* fixed 64 KB transposition table; compatibility option, ignored */
+        /* fixed transposition table size; compatibility option, ignored */
 #ifdef VCLOCK
     } else if (strcmp(lo, "cpu_model") == 0) {
         vclock_set_model(val);
