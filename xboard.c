@@ -160,17 +160,19 @@ static void apply_move(Pos *p, u16 m) {
     if (g_sigs_n < MAX_G_SIGS) g_sigs[g_sigs_n++] = pos_sig(p);
 }
 
-/* Save one eighth of soft time while both sides still have two
-   minor pieces on their starting squares. Keep full-bank limits. */
+/* Bank more soft time with more undeveloped minor pieces on both sides.
+   Keep full-bank limits. */
 static i32 opening_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
     i16 white, black;
     if (soft_ms >= hard_ms) return soft_ms;
     white = (p->board[0x01] == WN) + (p->board[0x02] == WB) +
             (p->board[0x05] == WB) + (p->board[0x06] == WN);
-    if (white < 2) return soft_ms;
+    if (!white) return soft_ms;
     black = (p->board[0x71] == BN) + (p->board[0x72] == BB) +
             (p->board[0x75] == BB) + (p->board[0x76] == BN);
-    return black < 2 ? soft_ms : soft_ms - soft_ms / 8;
+    if (!black) return soft_ms;
+    if (white >= 2 && black >= 2) return soft_ms - soft_ms / 8;
+    return soft_ms - soft_ms / 16;
 }
 
 static void xb_go(void) {
