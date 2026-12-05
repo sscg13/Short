@@ -655,9 +655,10 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     } else best = -INF;
 
     mgen_init_q(&mg, ply, in_check);
+    if (in_check && qd == MAX_QDEPTH) mg.k0 = killers[ply][0];
 
-    /* With no TT move or killers, the picker only returns moves generated
-       for this side. Outside check they are all captures or promotions. */
+    /* The picker validates the killer as a quiet move. The legality test
+       below still checks that it actually answers the check. */
     while ((m = next_move(p, &mg)) != 0) {
         Undo u;
         i16 from, pc, pt, illegal, child_half, child_check_possible = 1;
