@@ -1025,7 +1025,9 @@ quiets:
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
-                if (q == g->cm) s = CM_BONUS;
+                /* A strongly negative reply score cancels the counter priority. */
+                if (q == g->cm && (!reply || reply[to] > -REPLY_HIST_MAX / 4))
+                    s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
                 else if (reply) s += reply[to] * REPLY_HIST_SCALE;
                 qscore[i] = s;
