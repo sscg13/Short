@@ -1046,8 +1046,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        alpha is re-searched at full depth. */
                     i16 new_depth = depth - 1;
                     /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
-                    if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
-                        flags == 0 && u.cap == EMPTY) {
+                    if (ply != 0 && depth > 2 && flags == 0 && u.cap == EMPTY &&
+                        (move_count >= LMR_MOVES ||
+                         (move_count == LMR_MOVES - 1 && node_type == NODE_CUT &&
+                          !in_check && ttm && bestmove == ttm && m != mg.k0 && m != mg.k1))) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         /* A quiet reply that cut off this context before
