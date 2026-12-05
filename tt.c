@@ -1,14 +1,12 @@
 /* tt.c - transposition table (Zobrist-keyed position cache)
 
-   One 64 KB far table on the 16-bit target (4096 x 16-byte entries, a single
-   far segment in the large model), a plain static array on the gcc build.
+   The 16-bit target uses separate far segments for the 64 KiB primary
+   bank and the 16 KiB extra bank. GCC uses ordinary static arrays.
 
    A TT is a cache, not a content-addressed table: the index is a fold of the
    position signature's words, and a slot is used iff its stored key equals the
-   probed position's key. Single tier by design - a near/L1 tier would only
-   shorten the probe for positions the far table already answers, and near data
-   (DGROUP) is budgeted for strength, not cache tiers (see
-   MEMORY.md / OPTIMIZATION.md).
+   probed position's key. Each position maps directly to one entry in one
+   bank, so a miss does not need a second probe.
 
    Entry (16 bytes on both builds):
      key(8) | move(2) | score(2) | eval(2) | info(1) | stamp(1)
@@ -33,6 +31,8 @@
 
 #define TT_ENTRIES   4096          /* 65536 / 16 */
 #define TT_MASK      (TT_ENTRIES - 1)
+#define TT_EXTRA_ENTRIES 1024
+#define TT_EXTRA_MASK (TT_EXTRA_ENTRIES - 1)
 #define TT_EVAL_VALID 1
 #define TT_GENERATION_MASK 0xFE
 
@@ -49,8 +49,10 @@ static u8 tt_generation;
 
 #if defined(__WATCOMC__) && !defined(__386__)
 static TTEnt _far tt_table[TT_ENTRIES];   /* one 64 KB far segment */
+static TTEnt _far tt_extra[TT_EXTRA_ENTRIES];
 #else
 static TTEnt tt_table[TT_ENTRIES];
+static TTEnt tt_extra[TT_EXTRA_ENTRIES];
 #endif
 
 #if defined(PROFILE) || defined(VCLOCK)
@@ -83,7 +85,15 @@ static u16 tt_fold_key(const Sig *key) {
 }
 #endif
 
-#define TT_INDEX(p) (tt_fold_key(&(p)->sig) & TT_MASK)
+/* The top three of sixteen high nibbles use the extra bank. Each primary
+   slot receives thirteen folded keys and each extra slot receives twelve. */
+static u16 tt_index(u16 key) {
+    return key >= 0xD000U ? TT_ENTRIES + (key & TT_EXTRA_MASK) : key & TT_MASK;
+}
+
+#define TT_INDEX(p) tt_index(tt_fold_key(&(p)->sig))
+#define TT_ENTRY(slot) ((slot) < TT_ENTRIES ? \
+                       &tt_table[(slot)] : &tt_extra[(slot) - TT_ENTRIES])
 
 /* Mate-score conversion between the search's ROOT-relative encoding and the
    entry's NODE-relative encoding. The search scores a position by the ply of
@@ -114,6 +124,7 @@ void tt_clear(void) {
         tt_table[i].eval = 0;
         tt_table[i].stamp = 0;
     }
+    memset(tt_extra, 0, sizeof tt_extra);
 }
 
 void tt_new_search(void) {
@@ -129,7 +140,7 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
     data->slot = (u16)TT_INDEX(p);
     data->eval = 0;
     data->eval_valid = 0;
-    e = &tt_table[data->slot];
+    e = TT_ENTRY(data->slot);
 
     PCOUNT(c_tt_probe);
 
@@ -152,7 +163,7 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
    search-result field. On a collision, an eval-only write may replace an
    empty/eval-only entry but must not evict a searched entry. */
 void tt_store_eval(Pos *p, u16 slot, Score eval) {
-    TTEnt *e = &tt_table[slot];
+    TTEnt *e = TT_ENTRY(slot);
     PCOUNT(c_tt_eval);
     if (e->info != 0 && e->key != p->sig && TT_FLAG(e->info) != TT_NONE)
         return;
@@ -170,7 +181,7 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
    prior-turn collision by two plies, up to four for older entries. */
 void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid) {
-    TTEnt *e = &tt_table[slot];
+    TTEnt *e = TT_ENTRY(slot);
 
     PCOUNT(c_tt_store);
 
