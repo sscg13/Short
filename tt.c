@@ -1,7 +1,7 @@
 /* tt.c - transposition table (Zobrist-keyed position cache)
 
    The 16-bit target uses separate far segments for the 64 KiB primary
-   bank and the 16 KiB extra bank. GCC uses ordinary static arrays.
+   bank and the 20 KiB extra bank. GCC uses ordinary static arrays.
 
    A TT is a cache, not a content-addressed table: the index is a fold of the
    position signature's words, and a slot is used iff its stored key equals the
@@ -31,8 +31,10 @@
 
 #define TT_ENTRIES   4096          /* 65536 / 16 */
 #define TT_MASK      (TT_ENTRIES - 1)
-#define TT_EXTRA_ENTRIES 1024
-#define TT_EXTRA_MASK (TT_EXTRA_ENTRIES - 1)
+#define TT_EXTRA_CORE_ENTRIES 1024
+#define TT_EXTRA_TAIL_ENTRIES 256
+#define TT_EXTRA_ENTRIES (TT_EXTRA_CORE_ENTRIES + TT_EXTRA_TAIL_ENTRIES)
+#define TT_EXTRA_CORE_MASK (TT_EXTRA_CORE_ENTRIES - 1)
 #define TT_EVAL_VALID 1
 #define TT_GENERATION_MASK 0xFE
 
@@ -85,10 +87,13 @@ static u16 tt_fold_key(const Sig *key) {
 }
 #endif
 
-/* The top three of sixteen high nibbles use the extra bank. Each primary
-   slot receives thirteen folded keys and each extra slot receives twelve. */
+/* Keep the original extra slots for D000..FFFF and give C400..CFFF
+   their own 256 slots. Extra slots each receive twelve folded keys.
+   Only the first 1024 primary slots still receive thirteen. */
 static u16 tt_index(u16 key) {
-    return key >= 0xD000U ? TT_ENTRIES + (key & TT_EXTRA_MASK) : key & TT_MASK;
+    if (key < 0xC400U) return key & TT_MASK;
+    if (key >= 0xD000U) return TT_ENTRIES + (key & TT_EXTRA_CORE_MASK);
+    return TT_ENTRIES + TT_EXTRA_CORE_ENTRIES + (key & (TT_EXTRA_TAIL_ENTRIES - 1));
 }
 
 #define TT_INDEX(p) tt_index(tt_fold_key(&(p)->sig))
