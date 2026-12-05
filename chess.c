@@ -1027,7 +1027,7 @@ quiets:
                    blocking the stage */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
-                else if (reply) s += reply[to] * REPLY_HIST_SCALE;
+                else if (reply) s += reply[to] * REPLY_HIST_WEIGHT;
                 qscore[i] = s;
             }
             sort_quiets(g->list, qscore, g->n);

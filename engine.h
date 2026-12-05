@@ -325,13 +325,14 @@ void search_clear_ordering(void);  /* clear killers and quiet history on game/po
 extern i16 qhist[2][6][64];
 #define REPLY_HIST_MAX 64
 #define REPLY_HIST_SCALE 4
+#define REPLY_HIST_WEIGHT 8  /* contribution of one stored point to quiet ordering */
 /* Side to move, opponent's last destination, and the reply destination. */
 #if defined(__WATCOMC__) && defined(__I86__)
 extern i8 _far reply_history[2][64][64];
 #else
 extern i8 reply_history[2][64][64];
 #endif
-#define FM_BONUS (QH_MAX + REPLY_HIST_SCALE * REPLY_HIST_MAX + 1)
+#define FM_BONUS (QH_MAX + REPLY_HIST_WEIGHT * REPLY_HIST_MAX + 1)
 #define CM_BONUS (FM_BONUS + 1)  /* both replies outrank ordinary history */
 /* counter/follow-up ordering: for each previous move (destination in compact
    0..63, moving piece type-1 + 6 for black) the quiet reply that last cut it
