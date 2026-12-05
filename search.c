@@ -1025,10 +1025,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         flags == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
-                        /* A quiet reply that cut off this context before
-                           gets one ply back if it still arrives late. */
-                        if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
-                            R = (R > 1) ? (i16)(R - 1) : 0;
+                        /* Give back one ply to a reliable quiet reply.
+                           Outside check the learned reply history can also qualify. */
+                        if (R && (node_type == NODE_PV || m == mg.cm || m == mg.fm ||
+                                  (!in_check && mg.previous_to >= 0 &&
+                                   reply_history[us][mg.previous_to][(m >> 6) & 0x3F] >=
+                                       REPLY_HIST_MAX / 4)))
+                            --R;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
