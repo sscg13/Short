@@ -376,6 +376,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
 #define PROBCUT_DEPTH 5
 #define PROBCUT_REDUCTION 3
 #define PROBCUT_MARGIN 120
+#define PROBCUT_FRONTIER_MARGIN 200
 
 /* late move reduction. Default reduction comes from the log formula
    R = int(0.75 + ln(d)*ln(m)/2) (the Stockfish-shaped log curve), generated
@@ -1005,23 +1006,26 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (!ply) root_move_start = nodes_search;
                 if (first) {
-                    /* Check a promising TT capture at a higher bound first.
-                       The current TT entry keeps its original search depth. */
-                    if (depth >= PROBCUT_DEPTH && node_type == NODE_CUT && !in_check &&
+                    /* Below the usual depth, quiescence alone must clear a
+                       higher bound and the TT must have a full depth-two proof. */
+                    if (depth >= PROBCUT_DEPTH - 1 && node_type == NODE_CUT && !in_check &&
                         m == ttm && flags == 0 && u.cap != EMPTY &&
                         tt.depth >= depth - PROBCUT_REDUCTION &&
+                        (depth >= PROBCUT_DEPTH || tt.depth >= PROBCUT_DEPTH - PROBCUT_REDUCTION) &&
                         (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
-                        beta > -MATE + MAXPLY && beta < MATE - MAXPLY - PROBCUT_MARGIN &&
-                        tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY &&
+                        beta > -MATE + MAXPLY && tt.score < MATE - MAXPLY &&
                         rep_prev_path[rep_n - 1] == -1) {
-                        Score raised_beta = beta + PROBCUT_MARGIN;
-                        score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
-                                           -raised_beta, 1 - raised_beta,
-                                           ply + 1, child_half, child_type);
-                        if (stop_now || (score >= raised_beta && score < MATE - MAXPLY)) {
-                            undo_move(p, m, &u);
-                            rep_n--;
-                            return stop_now ? best : score - PROBCUT_MARGIN;
+                        Score margin = depth < PROBCUT_DEPTH ? PROBCUT_FRONTIER_MARGIN : PROBCUT_MARGIN;
+                        if (beta < MATE - MAXPLY - margin && tt.score >= beta + margin) {
+                            Score raised_beta = beta + margin;
+                            score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
+                                               -raised_beta, 1 - raised_beta,
+                                               ply + 1, child_half, child_type);
+                            if (stop_now || (score >= raised_beta && score < MATE - MAXPLY)) {
+                                undo_move(p, m, &u);
+                                rep_n--;
+                                return stop_now ? best : score - margin;
+                            }
                         }
                     }
                     /* First move: keep PV, or alternate cut/all. */
