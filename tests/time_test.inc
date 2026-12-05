@@ -32,6 +32,14 @@ int time_selftest(void) {
     time_test_fake_clock = 1;
     time_limits_ms(7200000L, 40, 0, &soft, &hard);
     tm_check(soft == 90000L && hard == 315000L, "2h/40 allocation");
+    time_limits_ms(599998L, 2, 0, &soft, &hard);
+    tm_check(soft == 149999L && hard == 524997L, "below surplus soft threshold");
+    time_limits_ms(600000L, 2, 0, &soft, &hard);
+    tm_check(soft == 168750L && hard == 525000L, "surplus soft threshold");
+    time_limits_ms(600000L, 2, 1, &soft, &hard);
+    tm_check(soft == 150000L && hard == 525001L, "increment keeps regular soft target");
+    time_limits_ms(600000L, 1, 0, &soft, &hard);
+    tm_check(soft == 599970L && hard == 599970L, "large final bank uses full target");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
     time_limits_ms(1000, 40, 2000, &soft, &hard);
