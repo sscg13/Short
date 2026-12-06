@@ -1007,15 +1007,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (!ply) root_move_start = nodes_search;
                 if (first) {
-                    /* Check a promising TT capture at a higher bound first.
-                       The current TT entry keeps its original search depth. */
+                    /* Verify a promising TT capture, or a pawn capturing
+                       a non-pawn when there is no TT move. */
                     if (depth >= PROBCUT_DEPTH && node_type == NODE_CUT && !in_check &&
-                        m == ttm && flags == 0 && u.cap != EMPTY &&
-                        tt.depth >= depth - PROBCUT_REDUCTION &&
-                        (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
+                        flags == 0 && u.cap != EMPTY &&
                         beta > -MATE + MAXPLY && beta < MATE - MAXPLY - PROBCUT_MARGIN &&
-                        tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY &&
-                        rep_prev_path[rep_n - 1] == -1) {
+                        rep_prev_path[rep_n - 1] == -1 &&
+                        (ttm ? (m == ttm && tt.depth >= depth - PROBCUT_REDUCTION &&
+                                (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
+                                tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY)
+                             : (TY(pc) == 1 && TY(u.cap) > 1 && tt.eval >= beta - 40))) {
                         Score raised_beta = beta + PROBCUT_MARGIN;
                         score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
                                            -raised_beta, 1 - raised_beta,
