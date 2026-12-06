@@ -670,8 +670,11 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
            pawn through queen types are ordered by material value. */
         if (!in_check && pt != 6 && mfl(m) == 0) {
             i16 to = mto(m), cap = p->board[to], victim = TY(cap);
+            /* Search near-even exchanges at the frontier. Deeper capture
+               chains keep the usual break-even threshold. */
             if ((victim < pt || victim >= 6) &&
-                !see_ge_ordinary(p, 0, from, to, pc, cap)) continue;
+                !see_ge_ordinary(p, qd == MAX_QDEPTH ? -30 : 0, from, to, pc, cap))
+                continue;
         }
 #endif
         do_make_mover(p, m, from, pc, &u);
