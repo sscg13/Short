@@ -1031,8 +1031,22 @@ quiets:
                 else if (q == g->fm) s = FM_BONUS;
                 else {
                     if (reply) s += reply[to] * REPLY_HIST_SCALE;
-                    /* A quiet advance to the seventh creates a promotion threat. */
-                    if (pt == 1 && (to & 0x38) == seventh_rank && s < 96) s = 96;
+                    if (pt == 1) {
+                        i16 rank = to & 0x38;
+                        /* An advance to the seventh creates a promotion threat. */
+                        if (rank == seventh_rank) {
+                            if (s < 96) s = 96;
+                        } else if (s < 48 && rank == (p->side ? 0x10 : 0x28)) {
+                            /* Try a sixth-rank push early when its next push is
+                               clear and no enemy pawn on the seventh can take it. */
+                            i16 file = to & 7, front = c2sq(seventh_rank) + file;
+                            i16 enemy_pawn = p->side ? WP : BP;
+                            if (p->board[front] == EMPTY &&
+                                (file == 0 || p->board[front - 1] != enemy_pawn) &&
+                                (file == 7 || p->board[front + 1] != enemy_pawn))
+                                s = 48;
+                        }
+                    }
                 }
                 qscore[i] = s;
             }
