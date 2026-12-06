@@ -1092,7 +1092,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        the cutoff, the more reliable the move, so it dominates. */
                     if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
                         i16 dd = depth * depth;
-                        if (m != killers[ply][0]) {  /* a move already in killer slot 0 must
+                        /* Check evasions respond to threats specific to this node. */
+                        if (!in_check && m != killers[ply][0]) {  /* a move already in killer slot 0 must
                                                         not be duplicated into slot 1 - the
                                                         MG_KILLERS stage would return it twice */
                             killers[ply][1] = killers[ply][0];
