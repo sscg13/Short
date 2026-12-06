@@ -306,6 +306,26 @@ static i16 qhist_decay(i16 previous, i16 weight) {
 }
 #endif
 
+#if defined(__WATCOMC__) && !defined(__386__) && REPLY_HIST_MAX == 64
+/* Bias negative products for C's rounding. A two-bit left shift puts
+   the quotient's low byte in AH for the final byte subtraction. */
+static i8 reply_history_update(i8 previous, i8 delta, i8 weight);
+#pragma aux reply_history_update = \
+    "add bl,al" \
+    "imul dl" \
+    "cwd" \
+    "and dx,63" \
+    "add ax,dx" \
+    "shl ax,1" \
+    "shl ax,1" \
+    "sub bl,ah" \
+    parm [al] [bl] [dl] value [bl] modify exact [ax bx dx]
+#else
+static i8 reply_history_update(i8 previous, i8 delta, i8 weight) {
+    return (i8)(previous + delta - previous * weight / REPLY_HIST_MAX);
+}
+#endif
+
 /* Larger updates displace more of the earlier quiet-history evidence. */
 static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
     i16 to = (m >> 6) & 0x3F;
@@ -321,8 +341,7 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
         if (delta >  REPLY_HIST_MAX) delta =  REPLY_HIST_MAX;
         if (delta < -REPLY_HIST_MAX) delta = -REPLY_HIST_MAX;
         weight = delta < 0 ? (i16)-delta : delta;
-        v = *reply;
-        *reply = (i8)(v + delta - v * weight / REPLY_HIST_MAX);
+        *reply = reply_history_update(*reply, (i8)delta, (i8)weight);
     }
 }
 
