@@ -33,7 +33,7 @@ next:
         ENDM
 
 ; Queen or the other slider for this direction. DL is the queen code.
-RAY     MACRO   stride,piece
+RAY     MACRO   stride,piece,rook_tail
         LOCAL   scan,qualifies,remember,next
         mov     bx,di
 scan:
@@ -65,6 +65,11 @@ remember:
         ENDIF
         mov     [bp+see_best],bx
         mov     ch,al
+        IFNB    <rook_tail>
+        cmp     al,dl
+        je      next
+        jmp     rook_tail
+        ENDIF
 next:
         ENDM
 
@@ -118,14 +123,15 @@ pawn_first:
         mov     ch,cl
         add     ch,6
         RAY     -34,3
-        RAY     -32,4
+        RAY     -32,4,rook_after_minus32
         RAY     -30,3
-        RAY     -2,4
-        RAY     2,4
+        RAY     -2,4,rook_after_horizontal
+        RAY     2,4,rook_after_horizontal
         RAY     30,3
         RAY     32,4
         RAY     34,3
 
+finish_sliders:
         mov     bx,[bp+see_best]
         cmp     bx,-1
         jne     selected
@@ -160,6 +166,15 @@ done:
         pop     di
         pop     si
         retf
+
+; The first legal rook cannot be displaced by another rook or a queen.
+; Only the remaining diagonals can still provide a better attacker.
+rook_after_minus32:
+        RAY     -30,3
+rook_after_horizontal:
+        RAY     30,3
+        RAY     34,3
+        jmp     finish_sliders
 see_lva_asm_ ENDP
 
 ; Test BX's attacker with the shared C legality check. Restore the scan

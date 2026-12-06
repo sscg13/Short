@@ -201,7 +201,7 @@ static const VW vw_tab[4] = {
     {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   2000,   2579,    652,    652 }, /* 80286 */
     {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4839,   5844,   2246,   2389 }, /* 8088 */
     {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3772,   4900,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2944,   3517,   1181,   1228 }, /* 80186 */
+    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2946,   3519,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -330,13 +330,15 @@ static const RepCost rep_cost[4] = {
    markers. The other values use the depth-four whole-search delta.
    See artifacts/see-king-rays-2026-12-04/REPORT.md.
    The DOS bishop early exit changes the scan cost by -7/-48/-25/-14
-   cycles per step and both residual rows by 0/0/0/-2 cycles per node. */
+   cycles per step and both residual rows by 0/0/0/-2 cycles per node.
+   The DOS rook shortcut changes the scan cost by -4/-38/-19/-10
+   cycles per step and both residual rows by 0/0/0/2 cycles per node. */
 typedef struct { i32 entry, step; } SeeCost;
 static const SeeCost see_cost[4] = {
-    {  419,  1049 }, /* 80286 */
-    { 1290,  3180 }, /* 8088 */
-    { 1053,  2748 }, /* 8086 */
-    {  567,  1977 }, /* 80186 */
+    {  419,  1045 }, /* 80286 */
+    { 1290,  3142 }, /* 8088 */
+    { 1053,  2729 }, /* 8086 */
+    {  567,  1967 }, /* 80186 */
 };
 
 /* Move ordering, split out of the rn/rm residual on 2026-11-09. Steps are the
@@ -585,10 +587,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19994,  /* 80286 */
-    64713,  /* 8088 */
-    56082,  /* 8086 */
-    31949,  /* 80186 */
+    19992,  /* 80286 */
+    64690,  /* 8088 */
+    56070,  /* 8086 */
+    31945,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
