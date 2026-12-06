@@ -161,16 +161,21 @@ static void apply_move(Pos *p, u16 m) {
 }
 
 /* Save one eighth of soft time while both sides still have two
-   minor pieces on their starting squares. Keep full-bank limits. */
+   minor pieces at home and neither queen has entered the opposing half. */
 static i32 opening_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
-    i16 white, black;
+    i16 white, black, square;
     if (soft_ms >= hard_ms) return soft_ms;
     white = (p->board[0x01] == WN) + (p->board[0x02] == WB) +
             (p->board[0x05] == WB) + (p->board[0x06] == WN);
     if (white < 2) return soft_ms;
     black = (p->board[0x71] == BN) + (p->board[0x72] == BB) +
             (p->board[0x75] == BB) + (p->board[0x76] == BN);
-    return black < 2 ? soft_ms : soft_ms - soft_ms / 8;
+    if (black < 2) return soft_ms;
+    for (square = 0; square < 0x40; square += (square & 7) == 7 ? 9 : 1) {
+        if (p->board[square] == BQ || p->board[square + 0x40] == WQ)
+            return soft_ms;
+    }
+    return soft_ms - soft_ms / 8;
 }
 
 static void xb_go(void) {
