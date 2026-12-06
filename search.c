@@ -1053,9 +1053,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         flags == 0 && u.cap == EMPTY) {
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
-                        /* A quiet reply that cut off this context before
-                           gets one ply back if it still arrives late. */
-                        if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
+                        /* Give one ply back to known cutoff replies and late
+                           seventh-rank pushes at quiet cut nodes. */
+                        if (node_type == NODE_PV ||
+                            (R && (m == mg.cm || m == mg.fm ||
+                                   (node_type == NODE_CUT && !in_check && TY(pc) == 1 &&
+                                    ((m >> 6) & 0x38) == (us ? 0x08 : 0x30)))))
                             R = (R > 1) ? (i16)(R - 1) : 0;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
