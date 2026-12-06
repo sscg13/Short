@@ -876,6 +876,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->ttm = ttm;
     g->k0 = k0;
     g->k1 = k1;
+    g->k2 = 0;
     g->cm = cm;
     g->fm = fm;
     g->previous_to = -1;
@@ -893,7 +894,7 @@ void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
     g->defer_losing = 0;
     /* Only evasions reach the killer and quiet stages. */
     if (in_check) {
-        g->k0 = g->k1 = 0;
+        g->k0 = g->k1 = g->k2 = 0;
         g->cm = g->fm = 0;
         g->previous_to = -1;
     }
@@ -1058,6 +1059,7 @@ quiets:
                    blocking the stage */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
+                else if (q == g->k2) s = FM_BONUS - 1;
                 else {
                     if (reply) s += reply[to] * REPLY_HIST_SCALE;
                     /* A quiet advance to the seventh creates a promotion threat. */

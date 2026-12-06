@@ -103,7 +103,7 @@ typedef struct {
     i16 idx;          /* next index to consider */
     i16 stage;        /* MG_TT .. MG_DONE */
     u16 ttm;          /* transposition-table move (0 = none for now) */
-    u16 k0, k1;       /* killer moves (0 = none) */
+    u16 k0, k1, k2;   /* recent quiet cutoffs (0 = none) */
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 previous_to;  /* compact destination of the previous move, or -1 */

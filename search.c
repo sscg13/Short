@@ -256,7 +256,7 @@ static i16 any_legal(Pos *p, i16 ply) {
 static u16 pv[MAXPLY + 1][MAXPLY];
 static i16 pv_len[MAXPLY + 1];
 
-static u16 killers[MAXPLY][2];          /* two killer moves per ply (quiet only) */
+static u16 killers[MAXPLY][3];          /* third cutoff is a quiet-stage preference */
 
 i16 qhist[2][6][64];   /* quiet-history: side, piece-type-1, to-square-compact */
 #if defined(__WATCOMC__) && defined(__I86__)
@@ -925,6 +925,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
         if (pm) mg.previous_to = (pm >> 6) & 0x3F;
+        if (!in_check) mg.k2 = killers[ply][2];
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }
@@ -1092,9 +1093,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        the cutoff, the more reliable the move, so it dominates. */
                     if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
                         i16 dd = depth * depth;
-                        if (m != killers[ply][0]) {  /* a move already in killer slot 0 must
-                                                        not be duplicated into slot 1 - the
-                                                        MG_KILLERS stage would return it twice */
+                        /* Keep the three most recent distinct quiet cutoffs. */
+                        if (m != killers[ply][0]) {
+                            if (m != killers[ply][1]) killers[ply][2] = killers[ply][1];
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
