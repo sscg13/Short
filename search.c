@@ -647,14 +647,17 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
                                                     (cleared before the early returns so a
                                                     direct child can't copy stale lines) */
     if (stop_now) return evaluate(p);
-    if (qd <= 0) return evaluate(p);             /* ply budget spent: static eval */
-    if (ply >= MAXPLY - 4) return evaluate(p);   /* stay clear of movebuf aux rows */
+    if (qd < 0 || ply >= MAXPLY - 4) return evaluate(p);
+    us = p->side;
+    in_check = check_possible && is_attacked(p, p->ks[us], us ^ 1);
+    /* At the last quiescence ply, resolve a check before evaluating. */
+    if (qd == 0 && !in_check) return evaluate(p);
     if (half >= MAX_HALF) {
         /* Fifty-move draw, unless the position is checkmate: mate ends the
            game even at the limit (FIDE 9.6.2), so a checked node needs a legal
            evasion before it may score 0. Not in check: the draw stands, and a
            stalemate is a draw too. */
-        if (!check_possible || !is_attacked(p, p->ks[p->side], p->side ^ 1) ||
+        if (!in_check ||
             any_legal(p, ply))
             return 0;
         return -(MATE - ply);
@@ -662,8 +665,6 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     /* No repetition check here: captures (every non-evasion move) reset the
        halfmove clock, and the horizon position itself is checked in alphabeta
        before this call, which also carries the draw floor into the return. */
-    us = p->side;
-    in_check = check_possible && is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
         Score stand = evaluate(p);
         /* Return the fail-soft cutoff before initializing the move-loop best. */
@@ -708,7 +709,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         child_half = in_check && pt != 1 && u.cap == EMPTY ? half + 1 : 0;
         /* The opposing king was safe at this node. Special moves still
            require the full test because more than two squares can change. */
-        if (qd > 1 && ply < MAXPLY - 5 && mfl(m) == 0) {
+        if (qd > 0 && ply < MAXPLY - 5 && mfl(m) == 0) {
             i16 king = p->ks[us ^ 1];
             child_check_possible = MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king);
         }
