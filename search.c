@@ -558,22 +558,32 @@ static Score root_score[256];
 static i16 root_n;
 static i32 root_attempt_start, root_move_start, root_best_effort;
 
-/* Sort by the last search's scores, retaining the previous order on ties. */
-static void sort_root(void) {
+static i16 root_tactical(const Pos *p, u16 move) {
+    return p->board[mto(move)] != EMPTY || ispromo(move) || mfl(move) == MF_EP;
+}
+
+/* Use search scores first. On ties after the first depth, try captures
+   and promotions before quiet moves and keep the prior order within each. */
+static void sort_root(const Pos *p, i16 prefer_tactical) {
     i16 i;
     for (i = 1; i < root_n; i++) {
-        i16 j = i;
+        i16 j = i, tactical;
         Score score = root_score[i];
         u16 move;
-        if (score <= root_score[i - 1]) continue;
+        if (score < root_score[i - 1]) continue;
         move = root_m[i];
-        do {
+        tactical = prefer_tactical && root_tactical(p, move);
+        while (j > 0 &&
+               (score > root_score[j - 1] ||
+                (tactical && score == root_score[j - 1] && !root_tactical(p, root_m[j - 1])))) {
             root_m[j] = root_m[j - 1];
             root_score[j] = root_score[j - 1];
             --j;
-        } while (j > 0 && score > root_score[j - 1]);
-        root_m[j] = move;
-        root_score[j] = score;
+        }
+        if (j != i) {
+            root_m[j] = move;
+            root_score[j] = score;
+        }
     }
 }
 
@@ -739,7 +749,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        are shared - one counted root node and one deadline read per root call
        cost less than the special case, and keep the deadline honest at ply 0. */
     if (!ply) {
-        sort_root();
+        sort_root(p, depth > 1);
         root_attempt_start = nodes_search;
         root_best_effort = 0;
     }
