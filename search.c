@@ -1110,9 +1110,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     break;                            /* beta cutoff */
                 } else if (ply && node_type != NODE_ALL && score <= alpha0) {
-                    /* A failed quiet at an expected all node tells us little
-                       about its ordering in a position with a possible cutoff. */
-                    if (!stop_now && flags == 0 && u.cap == EMPTY)
+                    /* Evasions are forced by the check and give weak
+                       evidence for ordering later quiet moves. */
+                    if (!stop_now && flags == 0 && u.cap == EMPTY && !in_check)
                         qhist_update(us, pc, m, -(i16)(history_depth * history_depth),
                                      mg.previous_to);
                 }
