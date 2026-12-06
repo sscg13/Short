@@ -558,23 +558,22 @@ static Score root_score[256];
 static i16 root_n;
 static i32 root_attempt_start, root_move_start, root_best_effort;
 
-/* selection sort the root moves by last iteration's score (best first) */
+/* Sort by the last search's scores, retaining the previous order on ties. */
 static void sort_root(void) {
-    i16 i, j, best;
-    /* Selection sort would make no swaps in an already ordered list. */
-    for (i = 1; i < root_n; i++)
-        if (root_score[i] > root_score[i - 1]) break;
-    if (i >= root_n) return;
-
-    for (i = 0; i < root_n - 1; i++) {
-        best = i;
-        for (j = i + 1; j < root_n; j++)
-            if (root_score[j] > root_score[best]) best = j;
-        if (best != i) {
-            u16 tm = root_m[i]; Score ts = root_score[i];
-            root_m[i] = root_m[best]; root_m[best] = tm;
-            root_score[i] = root_score[best]; root_score[best] = ts;
-        }
+    i16 i;
+    for (i = 1; i < root_n; i++) {
+        i16 j = i;
+        Score score = root_score[i];
+        u16 move;
+        if (score <= root_score[i - 1]) continue;
+        move = root_m[i];
+        do {
+            root_m[j] = root_m[j - 1];
+            root_score[j] = root_score[j - 1];
+            --j;
+        } while (j > 0 && score > root_score[j - 1]);
+        root_m[j] = move;
+        root_score[j] = score;
     }
 }
 
