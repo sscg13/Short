@@ -1030,6 +1030,10 @@ quiets:
                 else if (reply) s += reply[to] * REPLY_HIST_SCALE;
                 qscore[i] = s;
             }
+            /* gen_quiets appends any legal castles after the other quiets.
+               Put them near the front without testing every quiet for a flag. */
+            while (i > 0 && mfl(g->list[i - 1]) == MF_CASTLE)
+                qscore[--i] = FM_BONUS - 1;
             sort_quiets(g->list, qscore, g->n);
         }
         while (g->idx < g->n) {
