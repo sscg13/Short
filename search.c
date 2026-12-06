@@ -937,6 +937,18 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
+    /* Find a first move before the deeper PV search when the TT has no hint.
+       The shallow search enters this ply itself, so temporarily pop its path. */
+    if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
+        !in_check && !ttm && !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        rep_n--;
+        (void)alphabeta(p, 2, alpha, beta, ply, half, NODE_PV);
+        ttm = pv_len[ply] ? pv[ply][0] : 0;
+        pv_len[ply] = 0;
+        if (stop_now) return best;
+        if (rep_enter(p, half, ply)) return 0;
+    }
+
     if (ply) {
         u16 pm  = path_move[ply - 1];            /* the move that led here */
         u16 pm2 = (ply >= 2) ? path_move[ply - 2] : 0;   /* our move before it */
