@@ -920,6 +920,35 @@ static void sort_quiets(u16 *list, i16 *score, i16 n) {
     }
 }
 
+/* Unchecked quiescence has no TT move, deferral, or later picker stage. */
+u16 next_qcapture(Pos *p, MGen *g) {
+    u16 *list = g->list, move;
+    i16 idx = g->idx, i, n, best, best_score;
+    PCOUNT(c_nextmove);
+    if (!idx) g->n = gen_caps(p, list);
+    n = g->n;
+    if (idx >= n) return 0;
+    g->idx = idx + 1;
+    if (idx + 1 == n) return list[idx];
+
+    best = idx;
+    PCOUNT(c_nm_capscan);
+    best_score = MVV_LVA(p, list[idx]);
+    for (i = idx + 1; i < n; ++i) {
+        i16 score;
+        PCOUNT(c_nm_capscan);
+        score = MVV_LVA(p, list[i]);
+        if (score > best_score) {
+            best = i;
+            best_score = score;
+        }
+    }
+    move = list[best];
+    list[best] = list[idx];
+    list[idx] = move;
+    return move;
+}
+
 u16 next_move(Pos *p, MGen *g) {
     u16 m;
     i16 i, best, bscore;

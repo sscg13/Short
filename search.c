@@ -657,7 +657,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
 
     /* With no TT move or killers, the picker only returns moves generated
        for this side. Outside check they are all captures or promotions. */
-    while ((m = next_move(p, &mg)) != 0) {
+    while ((m = in_check ? next_move(p, &mg) : next_qcapture(p, &mg)) != 0) {
         Undo u;
         i16 from, pc, pt, illegal, child_half, child_check_possible = 1;
         Score score;
