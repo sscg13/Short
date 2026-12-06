@@ -655,6 +655,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     } else best = -INF;
 
     mgen_init_q(&mg, ply, in_check);
+    /* At the frontier, main search has recorded the checking move. Use
+       its destination to order quiet evasions with the usual reply history. */
+    if (in_check && qd == MAX_QDEPTH && ply) {
+        u16 last = path_move[ply - 1];
+        if (last) mg.previous_to = (last >> 6) & 0x3F;
+    }
 
     /* With no TT move or killers, the picker only returns moves generated
        for this side. Outside check they are all captures or promotions. */
