@@ -1004,7 +1004,8 @@ u16 next_move(Pos *p, MGen *g) {
     case MG_QUIETS:
 quiets:
         if (g->idx == 0) {
-        const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
+            i16 seventh_rank = p->side ? 0x08 : 0x30;
+            const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
             g->n = gen_quiets(p, g->list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
@@ -1018,16 +1019,21 @@ quiets:
             for (i = 0; i < g->n; i++) {
                 u16 q = g->list[i];
                 i16 to = (q >> 6) & 0x3F;
+                i16 pt = TY(p->board[mfrom(q)]);
                 i16 s;
                 PCOUNT(c_nm_qscan);
-                s = (*history)[TY(p->board[mfrom(q)]) - 1][to];
+                s = (*history)[pt - 1][to];
                 /* the replies that refuted the opponent's last move and our own
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
                 if (q == g->cm) s = CM_BONUS;
                 else if (q == g->fm) s = FM_BONUS;
-                else if (reply) s += reply[to] * REPLY_HIST_SCALE;
+                else {
+                    if (reply) s += reply[to] * REPLY_HIST_SCALE;
+                    /* A quiet advance to the seventh creates a promotion threat. */
+                    if (pt == 1 && (to & 0x38) == seventh_rank && s < 96) s = 96;
+                }
                 qscore[i] = s;
             }
             /* gen_quiets appends any legal castles after the other quiets.
