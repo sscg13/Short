@@ -358,11 +358,13 @@ static const SeeCost see_cost[4] = {
 typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
 /* The 2026-11-30 geometry lookup lowers killer validation by
    46/494/62/84 cycles per call on the depth-4 search. */
+/* The capture victim simplification changes the comparison costs by
+   -20/-52/-37/-30 cycles on 80286/8088/8086/80186. */
 static const OrdCost ord_cost[4] = {
-    {  274,    95,   81,    124,    561,  296 }, /* 80286 */
-    {  899,   313,  267,    408,   1502,  974 }, /* 8088 */
-    {  787,   274,  234,    357,   1685,  853 }, /* 8086 */
-    {  434,   151,  129,    197,    879,  470 }, /* 80186 */
+    {  254,    95,   81,    124,    561,  296 }, /* 80286 */
+    {  847,   313,  267,    408,   1502,  974 }, /* 8088 */
+    {  750,   274,  234,    357,   1685,  853 }, /* 8086 */
+    {  404,   151,  129,    197,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -590,10 +592,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19910,  /* 80286 */
-    64444,  /* 8088 */
-    55835,  /* 8086 */
-    31840,  /* 80186 */
+    19866,  /* 80286 */
+    64332,  /* 8088 */
+    55754,  /* 8086 */
+    31776,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

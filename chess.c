@@ -825,7 +825,7 @@ static void king_line_build(void) {
    both call sites, so the repeated subexpressions cost nothing. */
 #define MVV_LVA(p, mv) \
     (mvv_tab[(mfl(mv) == MF_EP) ? 1 : \
-             ((p)->board[mto(mv)] ? TY((p)->board[mto(mv)]) : 0)] \
+             TY((p)->board[mto(mv)])] \
             [TY((p)->board[mfrom(mv)])] + (ispromo(mv) ? PROMO_BONUS : 0))
 
 /* killer sanity: the move must be a genuine quiet pseudo-legal move of the
