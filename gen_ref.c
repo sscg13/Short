@@ -15,8 +15,8 @@ static const i16 ki[8] = { -17, -16, -15, -1, 1, 15, 16, 17 };
 static const i16 rb[4] = { -16, 1, 16, -1 };
 static const i16 bb[4] = { -17, -15, 15, 17 };
 static const i16 qd[8] = { -17, -16, -15, -1, 1, 15, 16, 17 };
-static const i16 pw[4] = { WN, WB, WR, WQ };
-static const i16 pb[4] = { BN, BB, BR, BQ };
+static const i16 pw[4] = { WQ, WN, WB, WR };
+static const i16 pb[4] = { BQ, BN, BB, BR };
 
 i16 gen_caps_c(Pos *p, u16 *list) {
     i16 n = 0, from, to, pc, pt, us = p->side, them = us ^ 1;

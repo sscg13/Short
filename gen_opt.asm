@@ -101,7 +101,7 @@ _TEXT   SEGMENT BYTE PUBLIC USE16 'CODE'
 ; ---------------------------------------------------------------------
 ; Move emission.  bx = 2*from, bp = 2*to, di = list cursor, es = list seg.
 ; The four promotion moves carry flags 1..4 (knight, bishop, rook, queen);
-; the base word has bits 12..15 clear, so four ADDs walk the flag field.
+; emit queen first, then walk flags 1..3 in their original order.
 ; STOSW writes ES:[DI] and advances DI, replacing the store + ADD DI,2 pair;
 ; DF is clear everywhere in this engine (no STD in any C or asm source).
 ; ---------------------------------------------------------------------
@@ -121,9 +121,9 @@ MKEMITF MACRO   fl
 MKEMIT4 MACRO
         mov     ax, ss:_mf[bx]
         or      ax, ss:_mt[bp]
-        add     ax, 1000h
+        add     ax, 4000h
         stosw
-        add     ax, 1000h
+        sub     ax, 3000h
         stosw
         add     ax, 1000h
         stosw
