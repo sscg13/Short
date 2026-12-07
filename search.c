@@ -231,10 +231,8 @@ static i16 rep_upcoming(Pos *p, i16 half, i16 ply) {
     return 0;
 }
 
-/* Any legal move for the side to move? Only the fifty-move rule needs this:
-   checkmate outranks the draw (FIDE 9.6.2), so a checked position at the limit
-   must show an evasion before it may score 0. Uses the ply's move row, which
-   the caller has not staged yet. */
+/* Confirm an evasion or rule out stalemate. Uses the ply's move row,
+   which the caller has not staged yet. */
 static i16 any_legal(Pos *p, i16 ply) {
     u16 *list = movebuf[ply];
     i16 n = gen_moves(p, list), us = p->side, i;
@@ -667,6 +665,12 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     if (!in_check) {
         Score stand = qd < MAX_QDEPTH && nnue_active && nnue_enabled
                      ? tt_recursive_qeval(p) : evaluate(p);
+        /* A badly losing king in a corner can have no move. On the 0x88
+           board, adding one to both axes zeroes bits 1 and 2 of an edge
+           coordinate. Confirm stalemate before returning a static bound. */
+        if (stand <= -350 && ((p->ks[us] + 0x11) & 0x66) == 0 &&
+            !any_legal(p, ply))
+            return 0;
         /* Return the fail-soft cutoff before initializing the move-loop best. */
         if (stand >= beta) return stand;
         best = stand > -INF ? stand : -INF;
