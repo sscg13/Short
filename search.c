@@ -1129,16 +1129,20 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        the cutoff, the more reliable the move, so it dominates. */
                     if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
                         i16 dd = depth * depth;
-                        /* A prior TT cutoff already orders this move when the
-                           position recurs. Keep two other refutations for this ply. */
-                        if (m != killers[ply][0] &&
-                            !(m == ttm && !in_check && node_type != NODE_PV &&
-                              killers[ply][0] && killers[ply][1] && m != killers[ply][1] &&
-                              tt.depth >= depth - 1 &&
-                              (tt.flag == TT_LOWER || tt.flag == TT_EXACT) &&
-                              tt.score >= beta)) {
-                            killers[ply][1] = killers[ply][0];
-                            killers[ply][0] = m;
+                        if (m != killers[ply][0]) {
+                            if (m == ttm && !in_check && node_type != NODE_PV &&
+                                killers[ply][0] && killers[ply][1] && m != killers[ply][1] &&
+                                tt.depth >= depth - 1 &&
+                                (tt.flag == TT_LOWER || tt.flag == TT_EXACT) &&
+                                tt.score >= beta) {
+                                /* This cutoff confirms a recent bound in the same
+                                   position. Keep the killers and give the repeated
+                                   evidence half weight in history. */
+                                dd = (dd + 1) >> 1;
+                            } else {
+                                killers[ply][1] = killers[ply][0];
+                                killers[ply][0] = m;
+                            }
                         }
                         qhist_update(us, pc, m, dd, mg.previous_to);
                         /* Null moves have no reply-ordering slot. */
