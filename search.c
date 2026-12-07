@@ -1510,7 +1510,6 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 bestm = fail_high_move;
             break;
         }
-        prev = bsc;
         prior_bestm = bestm;
         bestm = bm;
         cum += nodes_search;
@@ -1557,6 +1556,15 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             printf("\n");
             fflush(stdout);
         }
+        /* Stop a banked search once two completed depths agree on a short
+           winning mate and the latest PV reaches the mating ply. */
+        if (banked && bsc > MATE - 6 && bsc < MATE &&
+            bsc == prev && bm == previous_move &&
+            d > MATE - bsc && pv_len[0] >= MATE - bsc) {
+            dbgf("clock: confirmed mate at depth %d\n", d);
+            break;
+        }
+        prev = bsc;
         /* At the soft deadline, a new best move can earn one more depth.
            With a time bank, a stable best move can use the same allowance
            if most of the final aspiration pass went to alternatives. */
