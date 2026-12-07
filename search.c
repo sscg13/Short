@@ -1089,10 +1089,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
     /* Find a first move before the deeper PV search when the TT has no hint.
        The shallow search enters this ply itself, so temporarily pop its path. */
-    if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
+    if (ply && ply < 8 && depth >= 4 && node_type == NODE_PV &&
         !in_check && !ttm && !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        /* A single ply is enough to seed the depth-four search. */
+        i16 seed_depth = depth == 4 ? 1 : 2;
         rep_n--;
-        (void)alphabeta(p, 2, alpha, beta, ply, half, NODE_PV);
+        (void)alphabeta(p, seed_depth, alpha, beta, ply, half, NODE_PV);
         ttm = pv_len[ply] ? pv[ply][0] : 0;
         pv_len[ply] = 0;
         if (stop_now) return best;
