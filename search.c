@@ -1309,6 +1309,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
     u16 bestm = 0, prior_bestm = 0;
+    u16 best_reply = 0, prior_best_reply = 0;
     Score prev = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
@@ -1363,10 +1364,11 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
                    through another completed fail-high of the same move. */
-                /* A late first pass that confirms the same move for a
-                   third depth can leave the remaining time in the bank. */
+                /* Bank the unused time after a late first pass when both
+                   the root move and its anticipated reply have settled. */
                 if (banked && d >= 6 && delta == ASP_DELTA && bm == bestm &&
                     bestm == prior_bestm && root_m[0] == bestm &&
+                    best_reply && best_reply == prior_best_reply &&
                     bsc < MATE - MAXPLY &&
                     (vtime_mode ? vclock_soft_retry_stop() :
                      (soft_deadline > 0 && soft_deadline < deadline && search_clock() >= soft_deadline))) {
@@ -1389,6 +1391,8 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
         prev = bsc;
         prior_bestm = bestm;
         bestm = bm;
+        prior_best_reply = best_reply;
+        best_reply = pv_len[0] > 1 ? pv[0][1] : 0;
         cum += nodes_search;
 #ifdef DBG_LOG
         completed_depth = d;
