@@ -51,7 +51,7 @@ static void rt_target(const char *fen, const char *target_fen, i16 want, const c
     for (split = 0; split <= 7; ++split) {
         Pos fake;
         for (i = 0; i < split; ++i) g_sigs[i] = history[i];
-        g_sigs_n = split; rep_reset();
+        g_sigs_n = split; rep_prepare_game(); rep_reset();
         for (i = split; i < 7; ++i) { fake.sig = history[i]; rep_enter(&fake, i, 0); }
         rep_enter(&p, 7, 0);
         rt_check(&p, 7, 7-split, want, "game/search history split");
@@ -61,7 +61,7 @@ static void rt_target(const char *fen, const char *target_fen, i16 want, const c
        strictly after root (4). Only the last permits twofold. */
     for (i = 0; i < 7; ++i) g_sigs[i] = history[i];
     g_sigs[0] = (Sig)100; g_sigs_n = 7;
-    rep_reset(); rep_enter(&p, 7, 0);
+    rep_prepare_game(); rep_reset(); rep_enter(&p, 7, 0);
     rt_check(&p, 7, 2, 0, "single occurrence before root");
     rt_check(&p, 7, 3, 0, "single occurrence at root");
     rt_check(&p, 7, 4, want, "single occurrence after root");
@@ -71,7 +71,7 @@ static void rt_target(const char *fen, const char *target_fen, i16 want, const c
     rt_check(&p, 7, 4, 0, "null blocks twofold");
     for (i = 0; i < 7; ++i) g_sigs[i] = history[i];
     g_sigs_n = 7;
-    rep_reset(); rep_enter(&p, 7, 0);
+    rep_prepare_game(); rep_reset(); rep_enter(&p, 7, 0);
     rt_check(&p, 7, 0, want, label);
     rep_game = 0; rep_floor = 0;
     rt_check(&p, 7, 0, 0, "null boundary");
@@ -93,7 +93,7 @@ static void rt_search_cycle(void) {
                              "4k1n1/8/8/8/8/8/8/4K1N1 w - - 0 1");
         for (i = 0; i < prefix; ++i) g_sigs[i] = (Sig)(100+i);
         g_sigs[prefix] = p.sig; g_sigs_n = prefix + 1;
-        rep_reset();
+        rep_prepare_game(); rep_reset();
         for (step = 1; step <= 5; ++step) {
             Undo u;
             i16 index = (step - 1) & 3;
@@ -266,7 +266,7 @@ int repetition_selftest(void) {
     parse_fen(&p, start); g_sigs_n = 0; half = 0;
     for (step = 0; step < 8; ++step) {
         Undo u; u16 move = 0;
-        rep_reset(); rep_enter(&p, half, 0); rt_check(&p, half, 0, step == 7, "real knight cycle");
+        rep_prepare_game(); rep_reset(); rep_enter(&p, half, 0); rt_check(&p, half, 0, step == 7, "real knight cycle");
         n = gen_moves(&p, moves);
         for (i = 0; i < n; ++i) {
             const char *c = cycle[step & 3];
@@ -283,7 +283,7 @@ int repetition_selftest(void) {
         parse_fen(&p, start); g_sigs_n = 0; half = 0;
         for (step = 0; step < 80; ++step) {
             Undo u;
-            rep_reset();
+            rep_prepare_game(); rep_reset();
             if (rep_enter(&p, half, 0)) break;
             rt_check(&p, half, 0, -1, "legal walk");
             if (half >= 4) rt_check(&p, half, 4, -1, "legal walk search root");

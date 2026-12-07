@@ -171,8 +171,12 @@ static i16 rep_floor;
 static i16 rep_game = 1;
 static i16 rep_prev_game[MAX_G_SIGS], rep_prev_path[MAX_REP_PATH];
 static void rep_reset(void) {
-    i16 i, j;
     rep_n = 0; rep_floor = 0; rep_game = 1;
+}
+
+/* The played history is fixed across all depths and aspiration retries. */
+static void rep_prepare_game(void) {
+    i16 i, j;
     for (i = 0; i < g_sigs_n; ++i) {
         rep_prev_game[i] = -1;
         for (j = i - 2; j >= 0; j -= 2)
@@ -1184,6 +1188,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
+    rep_prepare_game();
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
@@ -1291,6 +1296,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     time_test_depth = 0;
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
+    rep_prepare_game();
     tt_new_search();
     /* Retain quiet ordering across turns while gradually expiring the
        bonuses and penalties learned in earlier positions. */
