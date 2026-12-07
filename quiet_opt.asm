@@ -50,6 +50,20 @@ scan:
 done:
         ENDM
 
+; Keep BX on the rank base while empty squares fall through. Only an
+; occupied square needs its own offset for move emission and resuming.
+QUIET_PROBE MACRO displacement, occupied
+        mov     al, [bx+si+displacement]
+        test    al, al
+        jnz     short occupied
+        ENDM
+
+QUIET_OCCUPIED MACRO entry, displacement
+entry:
+        add     bx, displacement
+        jmp     short qg_occupied
+        ENDM
+
 gen_quiet_steps_asm_ PROC FAR
         push    si
         push    di
@@ -65,8 +79,42 @@ gen_quiet_steps_asm_ PROC FAR
         mov     cl, 8
 qg_white:
         xor     bx, bx
-qg_scan:
-        mov     al, [bx+si]
+qg_file_a:
+        QUIET_PROBE  0, qg_occupied
+qg_file_b:
+        QUIET_PROBE  2, qg_occupied_b
+qg_file_c:
+        QUIET_PROBE  4, qg_occupied_c
+qg_file_d:
+        QUIET_PROBE  6, qg_occupied_d
+qg_file_e:
+        QUIET_PROBE  8, qg_occupied_e
+qg_file_f:
+        QUIET_PROBE 10, qg_occupied_f
+qg_file_g:
+        QUIET_PROBE 12, qg_occupied_g
+qg_file_h:
+        QUIET_PROBE 14, qg_occupied_h
+qg_rank_done:
+        add     bl, 32
+        jnc     short qg_file_a          ; wrap only after the last rank
+        mov     ax, di
+        pop     bx
+        sub     ax, bx
+        shr     ax, 1
+        pop     bp
+        pop     di
+        pop     si
+        ret
+
+        QUIET_OCCUPIED qg_occupied_b,  2
+        QUIET_OCCUPIED qg_occupied_c,  4
+        QUIET_OCCUPIED qg_occupied_d,  6
+        QUIET_OCCUPIED qg_occupied_e,  8
+        QUIET_OCCUPIED qg_occupied_f, 10
+        QUIET_OCCUPIED qg_occupied_g, 12
+        QUIET_OCCUPIED qg_occupied_h, 14
+qg_occupied:
         xor     al, cl
         dec     al
         cmp     al, 5
@@ -77,19 +125,15 @@ qg_scan:
         shl     bp, 1
         jmp     word ptr cs:qg_piece[bp]
 qg_next:
-        ; from = (from + 9) & ~8, expressed in doubled square offsets.
-        add     bx, 18
-        and     bl, 0efh
-        cmp     bx, 100h
-        jb      short qg_scan
-        mov     ax, di
-        pop     bx
-        sub     ax, bx
-        shr     ax, 1
-        pop     bp
-        pop     di
-        pop     si
-        ret
+        ; BX now denotes the occupied square. The file selects the next
+        ; probe, while the probe itself needs the rank base.
+        mov     bp, bx
+        and     bp, 1eh
+        and     bl, 0e0h
+        jmp     word ptr cs:qg_resume[bp]
+qg_resume:
+        dw      qg_file_b, qg_file_c, qg_file_d, qg_file_e
+        dw      qg_file_f, qg_file_g, qg_file_h, qg_rank_done
 
 qg_piece:
         dw      qg_pawn, qg_knight, qg_bishop, qg_rook, qg_queen, qg_king
