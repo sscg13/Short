@@ -922,8 +922,19 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            either way (its clocks are 0-7); in the rare endgame where the guard
            fired it only cost nodes (KRvK at clock 95, depth 6: 5,472 -> 5,315
            with it removed). See artifacts/nmp-rule50-2026-11-11/REPORT.md. */
-        if (depth >= NMP_DEPTH) {
-            if (eval >= beta + NMP_MARGIN && has_np_material(p)) {
+        if (depth >= NMP_DEPTH && eval >= beta + NMP_MARGIN) {
+            i16 try_null = 1;
+            /* A shallow pass sees only captures. After a capture, require
+               more slack before trusting that probe to settle the position. */
+            if (depth <= NMP_RED + 1 && half == 0 && eval < beta + NMP_MARGIN + 60) {
+                u16 last = path_move[ply - 1];
+                /* A pawn capture changes file. A quiet pawn move also
+                   resets the halfmove clock, but keeps the same file. */
+                if (last && (TY(path_pc[ply - 1]) != 1 ||
+                             ((last ^ (last >> 6)) & 7)))
+                    try_null = 0;
+            }
+            if (try_null && has_np_material(p)) {
                 i16 R = NMP_RED + depth / 6;
                 i16 nd = depth - 1 - R;         /* the null move spends a ply */
                 Score sc;
