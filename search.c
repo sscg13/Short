@@ -1021,13 +1021,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
     /* Verify the TT move against the other legal moves before adding one
        ply. A line may receive this extension at most once. */
-    if (node_type == NODE_PV && ply && ply < 7 && depth >= 6 && !in_check &&
+    if (node_type == NODE_PV && ply && ply < 7 && depth >= 5 && !in_check &&
         !singular_extension_active && ttm && tt.depth >= depth - 2 &&
         (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
         tt.score > alpha && tt.score > -MATE + MAXPLY && tt.score < MATE - MAXPLY &&
         !upcoming && rep_prev_path[rep_n - 1] == -1) {
         Score target = tt.score - 36 - 2 * depth;
-        if (singular_fail_low(p, ttm, target, depth / 2, ply, half))
+        /* Keep three plies of verification at the new depth-five frontier. */
+        i16 verify_depth = depth == 5 ? 3 : depth / 2;
+        if (singular_fail_low(p, ttm, target, verify_depth, ply, half))
             singular_move = ttm;
         if (stop_now) { rep_n--; return best; }
     }
