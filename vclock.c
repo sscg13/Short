@@ -2,8 +2,8 @@
 
    VirtualTime=1 budgets work for CPU_model at CPU_KHz, ignoring GUI time
    commands. Each period replaces the remaining bank: 40 moves in 2 hours,
-   then 20 moves in 1 hour, repeating. Soft/hard limits are half/1.75 times
-   the average allocation, except that the last move may use the bank.
+   then 20 moves in 1 hour, repeating. The allocation fractions below set
+   the soft and hard limits. The last move may use the bank.
 
    There is one model: measured per-operation costs plus a fitted per-node
    residual, with cached TT eval writes and repetition work included. It
@@ -70,10 +70,20 @@ i16 vcpu_model = VCPU_80286; /* CPU_model index */
 
 i32 vtotal_nodes = 0;       /* nodes searched so far in the current move */
 
-/* Conservative allocation shared by the real and virtual clocks. Stop
-   after a complete depth at half the normal slice; the hard limit is 1.75x
-   that slice. This banks time rather than routinely overspending the average.
-   The last move before a refill can use the bank minus output reserve.
+#define TIME_SOFT_Q8 130
+#define TIME_HARD_EXTRA_Q8 195
+
+/* Split at the byte boundary to keep the full product out of the DOS
+   path. The fraction is at most 256, so the low product fits a word. */
+static i32 time_scale_q8(i32 slice, u16 fraction) {
+    return (slice >> 8) * fraction +
+           (((u16)slice & 255U) * fraction >> 8);
+}
+
+/* Conservative allocation shared by the real and virtual clocks. The
+   soft limit uses a fraction of the normal slice. The hard cap adds a
+   larger reserve to the normal slice. The final move before a refill
+   can use the bank minus the output reserve.
    Increment arrives afterwards, so it cannot raise the current bank cap. */
 void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
                     i32 *soft_ms, i32 *hard_ms) {
@@ -91,8 +101,8 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     if (moves_left == 1) {
         *soft_ms = *hard_ms = available;
     } else {
-        i32 extra = target / 2 + target / 4;
-        *soft_ms = target / 2;
+        i32 extra = time_scale_q8(target, TIME_HARD_EXTRA_Q8);
+        *soft_ms = time_scale_q8(target, TIME_SOFT_Q8);
         if (*soft_ms < 1) *soft_ms = 1;
         *hard_ms = target > available - extra ? available : target + extra;
     }
@@ -620,7 +630,7 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
     18570,  /* 80286 */
-    59503,  /* 8088 */
+    59497,  /* 8088 */
     51345,  /* 8086 */
     29538,  /* 80186 */
 };
@@ -796,7 +806,7 @@ i16 vclock_selftest(void) {
     vcpu_khz = 25000;
     vclock_newgame();
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 315000L || vperiod_left != 40) ++failures;
+    if (soft != 91406L || hard != 317109L || vperiod_left != 40) ++failures;
     bank = vperiod_ms;
     vclock_set_limits(soft, hard);
     c_qnodes = 1000;
@@ -804,14 +814,18 @@ i16 vclock_selftest(void) {
     if (spent <= 0 || vperiod_ms != bank - spent || vperiod_left != 39) ++failures;
     if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
     vclock_limits_ms(&soft, &hard);
-    if (soft != (vperiod_ms / 39) / 2 ||
-        hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2 + (vperiod_ms / 39) / 4) ++failures;
+    {
+        i32 slice = vperiod_ms / 39;
+        i32 extra = (i32)((i64)slice * TIME_HARD_EXTRA_Q8 / 256);
+        if (soft != (i32)((i64)slice * TIME_SOFT_Q8 / 256) ||
+            hard != slice + extra) ++failures;
+    }
     for (i = 1; i < 40; ++i) { vclock_reset(); vclock_charge(); }
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 315000L || vperiod_left != 20) ++failures;
+    if (soft != 91406L || hard != 317109L || vperiod_left != 20) ++failures;
     for (i = 0; i < 20; ++i) { vclock_reset(); vclock_charge(); }
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 315000L || vperiod_left != 20) ++failures;
+    if (soft != 91406L || hard != 317109L || vperiod_left != 20) ++failures;
     vperiod_ms = 1000; vperiod_left = 1;
     vclock_limits_ms(&soft, &hard);
     if (soft != 970 || hard != 970) ++failures;
@@ -820,7 +834,7 @@ i16 vclock_selftest(void) {
     if (soft != 1 || hard != 1 || vperiod_left != 10) ++failures;
     vclock_newgame();
     vclock_limits_ms(&soft, &hard);
-    if (soft != 90000L || hard != 315000L || vperiod_left != 40) ++failures;
+    if (soft != 91406L || hard != 317109L || vperiod_left != 40) ++failures;
     printf("virtual selftest: failures=%d\n", failures);
     vclock_newgame();
     return failures;
