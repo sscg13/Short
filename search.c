@@ -1558,15 +1558,18 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             fflush(stdout);
         }
         /* At the soft deadline, a new best move can earn one more depth.
-           With a time bank, a stable best move can use the same allowance
-           if most of the final aspiration pass went to alternatives. */
+           A banked search can also extend a stable move when alternatives
+           took most of the last pass, or when a clear advantage has at
+           most ten moves to find a pawn move or capture. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
             if (!extra_depth_available || !previous_move || !bm)
                 break;
             if (bm == previous_move &&
-                !(banked && d >= 5 && root_best_effort > 0 &&
-                  root_best_effort <= (nodes_search - root_attempt_start) / 3))
+                !(banked && d >= 5 &&
+                  ((root_best_effort > 0 &&
+                    root_best_effort <= (nodes_search - root_attempt_start) / 3) ||
+                   (g_half >= MAX_HALF - 20 && bsc >= 100 && bsc < MATE - MAXPLY))))
                 break;
             extra_depth_available = 0;
         }
