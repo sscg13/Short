@@ -150,6 +150,29 @@ static int search_state_selftest(void) {
     }
     st_check(n == 0, "capture stage skips the already returned TT move");
 
+    {
+        u16 first = MK(0x41, 0x30, 0, 0);    /* a4xb5 */
+        u16 recent = MK(0x43, 0x32, 0, 0);   /* c4xd5 */
+        u16 same = MK(0x41, 0x32, 0, 0);     /* c4xb5 */
+        parse_fen(&p, "7k/8/8/1p1p4/P1P5/8/8/7K w - - 0 1");
+        mg.list = st_all;
+        mg.n = 3;
+        for (i = 0; i < 4; i++) {
+            st_all[0] = first;
+            st_all[1] = recent;
+            st_all[2] = same;
+            mg.idx = 0;
+            mg.previous_to = i == 0 ? -1 : sq2c(i == 2 ? 0x41 : 0x43);
+            if (i == 3) p.board[0x41] = BN;
+            m = next_qcapture(&p, &mg);
+            st_check(m == (i == 1 ? recent : first),
+                     "quiescence promotes a last-mover capture only at equal score");
+            if (i == 2)
+                st_check(next_qcapture(&p, &mg) == same,
+                         "quiescence retains tie order on the previous destination");
+        }
+    }
+
     /* A former rook killer can match a pawn push only with a promotion. */
     for (c = 0; c < 2; c++) {
         i16 from = c ? 0x13 : 0x63, to = c ? 0x03 : 0x73;
