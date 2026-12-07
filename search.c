@@ -798,10 +798,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
    stays on the repetition path and only its children access the TT. */
 static i16 singular_fail_low(Pos *p, u16 excluded, Score target, i16 depth,
                              i16 ply, i16 half) {
-    u16 *moves = movebuf[ply];
-    i16 side = p->side, count = gen_moves(p, moves), i;
-    for (i = 0; i < count; i++) {
-        u16 m = moves[i];
+    MGen mg;
+    i16 side = p->side;
+    u16 m;
+    /* Use the regular capture and history order for the alternatives. */
+    mgen_init(&mg, ply, 0, 0, excluded, 0, 0);
+    while ((m = next_move(p, &mg)) != 0) {
         if (m != excluded) {
             Undo u;
             i16 from = mfrom(m), pc = p->board[from];
