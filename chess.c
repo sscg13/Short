@@ -879,24 +879,19 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->cm = cm;
     g->fm = fm;
     g->previous_to = -1;
-    g->caps_only = 0;
     g->defer_losing = 0;
 }
 
-/* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
-void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
+/* Checked quiescence uses both capture and quiet evasion stages. */
+void mgen_init_evasions(MGen *g, i16 ply) {
     g->list = movebuf[ply];
     g->idx = 0;
     g->stage = MG_CAPS;
     g->ttm = 0;
-    g->caps_only = !in_check;
     g->defer_losing = 0;
-    /* Only evasions reach the killer and quiet stages. */
-    if (in_check) {
-        g->k0 = g->k1 = 0;
-        g->cm = g->fm = 0;
-        g->previous_to = -1;
-    }
+    g->k0 = g->k1 = 0;
+    g->cm = g->fm = 0;
+    g->previous_to = -1;
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -920,13 +915,11 @@ static void sort_quiets(u16 *list, i16 *score, i16 n) {
     }
 }
 
-/* Unchecked quiescence has no TT move, deferral, or later picker stage. */
+/* Pick from the captures already generated for unchecked quiescence. */
 u16 next_qcapture(Pos *p, MGen *g) {
     u16 *list = g->list, move;
-    i16 idx = g->idx, i, n, best, best_score;
+    i16 idx = g->idx, n = g->n, i, best, best_score;
     PCOUNT(c_nextmove);
-    if (!idx) g->n = gen_caps(p, list);
-    n = g->n;
     if (idx >= n) return 0;
     g->idx = idx + 1;
     if (idx + 1 == n) return list[idx];
@@ -1005,7 +998,6 @@ u16 next_move(Pos *p, MGen *g) {
             g->idx++;
             return m;
         }
-        if (g->caps_only) { g->stage = MG_DONE; return 0; }   /* quiescence */
         g->stage = MG_KILLERS; g->idx = 0;
         /* fall through */
 

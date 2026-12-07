@@ -107,7 +107,6 @@ typedef struct {
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 previous_to;  /* compact destination of the previous move, or -1 */
-    i16 caps_only;    /* stop after the captures stage (quiescence) */
     i16 defer_losing; /* try killers before selected SEE-losing captures */
     i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
@@ -471,7 +470,7 @@ void zob_init(void);              /* one-time Zobrist key tables (dedicated init
 i16 gen_caps(Pos *p, u16 *list);
 i16 gen_quiets(Pos *p, u16 *list);
 void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
-void mgen_init_q(MGen *g, i16 ply, i16 in_check);  /* captures and, if checked, quiet evasions */
+void mgen_init_evasions(MGen *g, i16 ply);
 u16 next_move(Pos *p, MGen *g);
 u16 next_qcapture(Pos *p, MGen *g);
 

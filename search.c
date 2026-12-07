@@ -670,9 +670,14 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         if (stand >= beta) return stand;
         best = stand > -INF ? stand : -INF;
         if (stand > alpha) alpha = stand;
-    } else best = -INF;
 
-    mgen_init_q(&mg, ply, in_check);
+        mg.list = movebuf[ply];
+        mg.n = gen_caps(p, mg.list);
+        mg.idx = 0;
+    } else {
+        best = -INF;
+        mgen_init_evasions(&mg, ply);
+    }
 
     /* With no TT move or killers, the picker only returns moves generated
        for this side. Outside check they are all captures or promotions. */

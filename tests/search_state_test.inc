@@ -137,9 +137,11 @@ static int search_state_selftest(void) {
     /* The last capture can be returned directly unless it was the TT move. */
     parse_fen(&p, "k7/8/8/3p4/4P3/8/8/7K w - - 0 1");
     candidate = MK(0x43, 0x34, 0, 0);
-    mgen_init_q(&mg, 0, 0);
-    m = next_move(&p, &mg);
-    st_check(m == candidate && !next_move(&p, &mg), "qsearch yields the sole capture once");
+    mg.list = movebuf[0];
+    mg.n = gen_caps(&p, mg.list);
+    mg.idx = 0;
+    m = next_qcapture(&p, &mg);
+    st_check(m == candidate && !next_qcapture(&p, &mg), "qsearch yields the sole capture once");
     mgen_init(&mg, 0, 0, 0, candidate, 0, 0);
     st_check(next_move(&p, &mg) == candidate, "sole capture can be the TT move");
     n = 0;
