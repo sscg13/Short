@@ -105,6 +105,72 @@ enum {
     MOVE_CASTLE = MF_CASTLE << 12
 };
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_ZOB_ORDINARY)
+#define ASM_ZOB_ORDINARY 1
+/* Accumulate each word of the mover and side keys before touching the
+   signature. For an ordinary capture, also remove the destination victim. */
+static void zob_ordinary_asm(Sig *sig, u16 move, i16 piece, i16 captured);
+#pragma aux zob_ordinary_asm = \
+    "push bp" \
+    "push ds" \
+    "mov bp,di" \
+    "mov ds,dx" \
+    "mov dx,seg zpsq" \
+    "mov es,dx" \
+    "mov si,ax" \
+    "mov di,ax" \
+    "shl si,1" \
+    "shl si,1" \
+    "shl si,1" \
+    "and si,01f8h" \
+    "shr di,1" \
+    "shr di,1" \
+    "shr di,1" \
+    "and di,01f8h" \
+    "mov dh,cl" \
+    "xor dl,dl" \
+    "shl dx,1" \
+    "or si,dx" \
+    "or di,dx" \
+    "mov ax,word ptr es:zpsq[si]" \
+    "xor ax,word ptr es:zpsq[di]" \
+    "xor ax,word ptr ss:zside_delta" \
+    "xor [bx],ax" \
+    "mov ax,word ptr es:zpsq+2[si]" \
+    "xor ax,word ptr es:zpsq+2[di]" \
+    "xor ax,word ptr ss:zside_delta+2" \
+    "xor [bx+2],ax" \
+    "mov ax,word ptr es:zpsq+4[si]" \
+    "xor ax,word ptr es:zpsq+4[di]" \
+    "xor ax,word ptr ss:zside_delta+4" \
+    "xor [bx+4],ax" \
+    "mov ax,word ptr es:zpsq+6[si]" \
+    "xor ax,word ptr es:zpsq+6[di]" \
+    "xor ax,word ptr ss:zside_delta+6" \
+    "xor [bx+6],ax" \
+    "test bp,bp" \
+    "jz zob_ordinary_done" \
+    "and di,01f8h" \
+    "mov dx,bp" \
+    "mov dh,dl" \
+    "xor dl,dl" \
+    "shl dx,1" \
+    "or di,dx" \
+    "mov ax,word ptr es:zpsq[di]" \
+    "xor [bx],ax" \
+    "mov ax,word ptr es:zpsq+2[di]" \
+    "xor [bx+2],ax" \
+    "mov ax,word ptr es:zpsq+4[di]" \
+    "xor [bx+4],ax" \
+    "mov ax,word ptr es:zpsq+6[di]" \
+    "xor [bx+6],ax" \
+    "zob_ordinary_done:" \
+    "pop ds" \
+    "pop bp" \
+    parm [bx dx] [ax] [cx] [di] modify exact [ax dx si di es]
+#endif
+
 /* XOR the move's signature delta into p->sig after board/castle/ep updates,
    before the side flip. post is the piece written at the destination.
    p->castle/ep hold the new values and u the old. Undo restores u->sig. */
@@ -257,7 +323,24 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
 
     if (TY(piece) == 6) p->ks[p->side] = to;
 
-    zob_apply(p, m, u, post);    /* sig: old -> new (board/castle/ep already set) */
+#ifdef ASM_ZOB_ORDINARY
+    if (!flags && castle == p->castle && u->ep == p->ep) {
+#ifdef ZOB_ORDINARY_DIFF
+        Sig before = p->sig, actual;
+#endif
+        zob_ordinary_asm(&p->sig, m, post, u->cap);
+#ifdef ZOB_ORDINARY_DIFF
+        actual = p->sig;
+        p->sig = before;
+        zob_apply(p, m, u, post);
+        if (p->sig != actual) {
+            fprintf(stderr, "ordinary Zobrist mismatch: %04x\n", (unsigned)m);
+            abort();
+        }
+#endif
+    } else
+#endif
+        zob_apply(p, m, u, post);    /* sig: old -> new after board and state updates */
 
     p->side ^= 1;
 
