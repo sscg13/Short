@@ -952,7 +952,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->cm = cm;
     g->fm = fm;
     g->previous_to = -1;
-    g->defer_losing = 0;
+    g->defer_losing = g->counter_tried = 0;
 }
 
 /* Checked quiescence uses both capture and quiet evasion stages. */
@@ -961,7 +961,7 @@ void mgen_init_evasions(MGen *g, i16 ply) {
     g->idx = 0;
     g->stage = MG_CAPS;
     g->ttm = 0;
-    g->defer_losing = 0;
+    g->defer_losing = g->counter_tried = 0;
     g->k0 = g->k1 = 0;
     g->cm = g->fm = 0;
     g->previous_to = -1;
@@ -1138,7 +1138,15 @@ u16 next_move(Pos *p, MGen *g) {
             }
         }
         if (g->capture_end < g->n) {
+            u16 cm = g->cm;
             g->stage = MG_LATE_CAPS; g->idx = g->n;
+            if (cm && cm != g->ttm && cm != g->k0 && cm != g->k1) {
+                PCOUNT(c_nm_killer);
+                if (quiet_killer_ok(p, cm)) {
+                    g->counter_tried = 1;
+                    return cm;
+                }
+            }
             return g->list[--g->idx];
         }
         g->stage = MG_QUIETS; g->idx = 0;
@@ -1157,7 +1165,19 @@ quiets:
             i16 n;
             i16 seventh_rank = p->side ? 0x08 : 0x30;
             const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
-            g->n = n = gen_quiets(p, list);
+            n = gen_quiets(p, list);
+            /* The counter move still belongs to this quiet list. Remove the
+               already-tried copy once, without adding a per-return check. */
+            if (g->counter_tried) {
+                for (i = 0; i < n; ++i) {
+                    if (list[i] == cm) {
+                        memmove(list + i, list + i + 1, (n - i - 1) * sizeof *list);
+                        --n;
+                        break;
+                    }
+                }
+            }
+            g->n = n;
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
                it started with; the old code re-read the 768-byte matrix on

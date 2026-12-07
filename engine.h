@@ -116,7 +116,8 @@ typedef struct {
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
     i16 previous_to;  /* compact destination of the previous move, or -1 */
-    i16 defer_losing; /* try killers before selected SEE-losing captures */
+    u8 defer_losing;  /* try quiet replies before selected SEE-losing captures */
+    u8 counter_tried; /* counter move already returned ahead of deferred captures */
     i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
 

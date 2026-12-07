@@ -133,6 +133,31 @@ static int search_state_selftest(void) {
             for (k = 0; k < na; k++) if (st_got[k] == st_all[i]) j++;
             st_check(j == 1, "capture deferral yields each generated move once");
         }
+        {
+            u16 reply = MK(0x34, 0x33, 0, 0);       /* Qd4-e4 */
+            u16 other_killer = MK(0x05, 0x06, 0, 0); /* Kg1-f1 */
+            mgen_init(&mg, 0, killer, other_killer, 0, reply, 0);
+            mg.defer_losing = 1;
+            na = 0;
+            while ((m = next_move(&p, &mg)) != 0 && na < 256) st_got[na++] = m;
+            st_check(na >= 5 && st_got[0] == winning && st_got[1] == killer &&
+                     st_got[2] == other_killer && st_got[3] == reply &&
+                     st_got[4] == losing, "counter follows both killers before losing captures");
+            st_check(na == n && m == 0, "early counter preserves move count");
+            for (i = 0; i < n; i++) {
+                j = 0;
+                for (k = 0; k < na; k++) if (st_got[k] == st_all[i]) j++;
+                st_check(j == 1, "early counter yields each move once");
+            }
+            mgen_init(&mg, 0, killer, 0, 0, losing, 0);
+            mg.defer_losing = 1;
+            st_check(next_move(&p, &mg) == winning && next_move(&p, &mg) == killer &&
+                     next_move(&p, &mg) == losing, "a capture cannot be an early quiet counter");
+            mgen_init(&mg, 0, killer, 0, 0, killer, 0);
+            mg.defer_losing = 1;
+            st_check(next_move(&p, &mg) == winning && next_move(&p, &mg) == killer &&
+                     next_move(&p, &mg) == losing, "counter equal to a killer is skipped");
+        }
     }
     /* The last capture can be returned directly unless it was the TT move. */
     parse_fen(&p, "k7/8/8/3p4/4P3/8/8/7K w - - 0 1");
