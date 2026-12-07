@@ -503,21 +503,76 @@ static const u8 check_square[64] = {
 #define CHECK_FROM(move) check_square[(move) & 0x3F]
 #define CHECK_TO(move) check_square[((move) >> 6) & 0x3F]
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_KING_RAY)
+#define ASM_KING_RAY 1
+/* Keep the byte offset and stride in registers while scanning the word board. */
+static i16 king_ray_scan_asm(const i16 *board, i16 king, i16 stride, i16 by);
+#pragma aux king_ray_scan_asm = \
+    "mov es,dx" \
+    "shl si,1" \
+    "king_ray_step:" \
+    "add si,di" \
+    "test si,0110h" \
+    "jnz king_ray_miss" \
+    "mov ax,es:[bx+si]" \
+    "or ax,ax" \
+    "jz king_ray_step" \
+    "shl cx,1" \
+    "shl cx,1" \
+    "shl cx,1" \
+    "xor ax,cx" \
+    "and ax,0fh" \
+    "cmp ax,5" \
+    "je king_ray_hit" \
+    "cmp ax,3" \
+    "jb king_ray_miss" \
+    "cmp ax,4" \
+    "ja king_ray_miss" \
+    "test di,di" \
+    "jns king_ray_positive" \
+    "neg di" \
+    "king_ray_positive:" \
+    "cmp di,2" \
+    "je king_ray_straight" \
+    "cmp di,32" \
+    "je king_ray_straight" \
+    "cmp ax,3" \
+    "jmp king_ray_result" \
+    "king_ray_straight:" \
+    "cmp ax,4" \
+    "king_ray_result:" \
+    "jne king_ray_miss" \
+    "king_ray_hit:" \
+    "mov ax,1" \
+    "jmp king_ray_done" \
+    "king_ray_miss:" \
+    "xor ax,ax" \
+    "king_ray_done:" \
+    parm [bx dx] [si] [di] [cx] value [ax] modify exact [ax cx si di es]
+#endif
+
 /* With the king initially safe, an ordinary non-king move can only expose
    an attack along the ray through its source square. */
 static i16 king_ray_attacked(Pos *p, i16 king, i16 stride, i16 by) {
-    const u8 *board_bytes = (const u8 *)&p->board;
-    i16 offset;
     /* Diagnostic FENs can omit the king. Keep the general detector there. */
     if (king & 0x88) return is_attacked(p, king, by);
-    for (offset = 2 * king + stride; !(offset & 0x110); offset += stride) {
-        i16 pc = *(const i16 *)(board_bytes + offset);
-        if (pc) {
-            i16 slider = (stride == 2 || stride == -2 || stride == 32 || stride == -32) ? 4 : 3;
-            return CO(pc) == (by << 3) && (TY(pc) == 5 || TY(pc) == slider);
+#ifdef ASM_KING_RAY
+    return king_ray_scan_asm(p->board, king, stride, by);
+#else
+    {
+        const u8 *board_bytes = (const u8 *)&p->board;
+        i16 offset;
+        for (offset = 2 * king + stride; !(offset & 0x110); offset += stride) {
+            i16 pc = *(const i16 *)(board_bytes + offset);
+            if (pc) {
+                i16 slider = (stride == 2 || stride == -2 || stride == 32 || stride == -32) ? 4 : 3;
+                return CO(pc) == (by << 3) && (TY(pc) == 5 || TY(pc) == slider);
+            }
         }
+        return 0;
     }
-    return 0;
+#endif
 }
 
 /* Both kings enter this probe out of check.
