@@ -28,7 +28,11 @@ u16 movebuf[32][256];
    before returning its first move, so these scores are dead before any
    descendant can start a list of its own. Slot zero is the insertion-sort
    sentinel. Move i has its score in slot i + 1. */
+#if defined(__WATCOMC__) && defined(__I86__)
+static i16 __near qscore[257];
+#else
 static i16 qscore[257];
+#endif
 
 /* ---- incremental Zobrist (position signature) ----
    Piece-square keys are indexed by [piece][compact square]; compact squares
