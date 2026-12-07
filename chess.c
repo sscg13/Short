@@ -211,11 +211,12 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     u16 flags = m & 0xF000U;
     i16 post = flags && flags <= MOVE_PROMOTION_Q
              ? (CO(piece) | ((flags >> 12) + 1)) : piece;
+    i16 castle = p->castle;
 
     PCOUNT(c_make);
 
     u->cap = p->board[to];
-    u->castle = p->castle;
+    u->castle = castle;
     u->ep = p->ep;
     u->sig = p->sig;
 #ifdef UNDO_HAS_SQUARES
@@ -236,7 +237,7 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
         else              p->board[to + 16] = EMPTY;
     }
 
-    p->castle &= cast_mask[from] & cast_mask[to];
+    if (castle) p->castle = castle & cast_mask[from] & cast_mask[to];
 
     /* En passant belongs to the position only while the side to move has a
        pawn that could capture there (FIDE 9.2.2): a double push nobody can
