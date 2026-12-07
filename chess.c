@@ -99,25 +99,31 @@ void zob_init(void) {
 /* ep-square key index: -1 (no ep) -> 64, else compact square */
 #define ZEPI(ep) ((ep) < 0 ? 64 : (i16)sq2c(ep))
 
+enum {
+    MOVE_PROMOTION_Q = MF_PROMO_Q << 12,
+    MOVE_EP = MF_EP << 12,
+    MOVE_CASTLE = MF_CASTLE << 12
+};
+
 /* XOR the move's signature delta into p->sig after board/castle/ep updates,
    before the side flip. post is the piece written at the destination.
    p->castle/ep hold the new values and u the old. Undo restores u->sig. */
 static void zob_apply(Pos *p, u16 m, const Undo *u, i16 post) {
     i16 from_index = m & 0x3F, to_index = (m >> 6) & 0x3F;
-    i16 fl = mfl(m);
+    u16 flags = m & 0xF000U;
     i16 side = p->side;                       /* old side to move (pre-flip) */
-    i16 orig = ispromo(m) ? (side ? BP : WP) : post;
+    i16 orig = flags && flags <= MOVE_PROMOTION_Q ? (side ? BP : WP) : post;
     i16 rf, rt;
 
     p->sig ^= zpsq[orig][from_index];
     p->sig ^= zpsq[post][to_index];
-    if (fl == MF_EP) {
+    if (flags == MOVE_EP) {
         i16 ep_index = (to_index + (side ? 8 : -8)) & 0x3F;
         p->sig ^= zpsq[side ? WP : BP][ep_index];
     } else if (u->cap) {
         p->sig ^= zpsq[u->cap][to_index];
     }
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to_index == sq2c(0x06))      { rf = sq2c(0x07); rt = sq2c(0x05); }
         else if (to_index == sq2c(0x02)) { rf = sq2c(0x00); rt = sq2c(0x03); }
         else if (to_index == sq2c(0x76)) { rf = sq2c(0x77); rt = sq2c(0x75); }
@@ -202,9 +208,9 @@ void do_make(Pos *p, u16 m, Undo *u) {
 
 void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     i16 to = mto(m);
-    i16 fl = mfl(m);
-    i16 promo = ispromo(m) ? (CO(piece) | (fl + 1)) : 0;
-    i16 post = promo ? promo : piece;
+    u16 flags = m & 0xF000U;
+    i16 post = flags && flags <= MOVE_PROMOTION_Q
+             ? (CO(piece) | ((flags >> 12) + 1)) : piece;
 
     PCOUNT(c_make);
 
@@ -220,12 +226,12 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     p->board[to] = post;
     p->board[from] = EMPTY;
 
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to == 0x06)      { p->board[0x05] = WR; p->board[0x07] = EMPTY; }
         else if (to == 0x02) { p->board[0x03] = WR; p->board[0x00] = EMPTY; }
         else if (to == 0x76) { p->board[0x75] = BR; p->board[0x77] = EMPTY; }
         else if (to == 0x72) { p->board[0x73] = BR; p->board[0x70] = EMPTY; }
-    } else if (fl == MF_EP) {
+    } else if (flags == MOVE_EP) {
         if (p->side == 0) p->board[to - 16] = EMPTY;
         else              p->board[to + 16] = EMPTY;
     }
@@ -263,7 +269,7 @@ void undo_move(Pos *p, u16 m, Undo *u) {
 #else
     i16 from = mfrom(m), to = mto(m);
 #endif
-    i16 fl = mfl(m);
+    u16 flags = m & 0xF000U;
     i16 piece = p->board[to];
 
     PCOUNT(c_undo);
@@ -272,16 +278,16 @@ void undo_move(Pos *p, u16 m, Undo *u) {
 
     p->sig = u->sig;
 
-    if (ispromo(m)) piece = (p->side == 0) ? WP : BP;
+    if (flags && flags <= MOVE_PROMOTION_Q) piece = p->side == 0 ? WP : BP;
     p->board[from] = piece;
     p->board[to] = u->cap;
 
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to == 0x06)      { p->board[0x07] = WR; p->board[0x05] = EMPTY; }
         else if (to == 0x02) { p->board[0x00] = WR; p->board[0x03] = EMPTY; }
         else if (to == 0x76) { p->board[0x77] = BR; p->board[0x75] = EMPTY; }
         else if (to == 0x72) { p->board[0x70] = BR; p->board[0x73] = EMPTY; }
-    } else if (fl == MF_EP) {
+    } else if (flags == MOVE_EP) {
         if (p->side == 0) p->board[to - 16] = BP;
         else              p->board[to + 16] = WP;
     }
