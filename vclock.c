@@ -93,6 +93,13 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     } else {
         i32 extra = target / 2 + target / 4;
         *soft_ms = target / 2;
+#ifdef TUNE
+        /* Keep the original rounding when both options are at their defaults. */
+        if (TIME_SOFT_Q8 != 128)
+            *soft_ms = (i32)(((i64)target * TIME_SOFT_Q8) >> 8);
+        if (TIME_HARD_EXTRA_Q8 != 192)
+            extra = (i32)(((i64)target * TIME_HARD_EXTRA_Q8) >> 8);
+#endif
         if (*soft_ms < 1) *soft_ms = 1;
         *hard_ms = target > available - extra ? available : target + extra;
     }
