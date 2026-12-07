@@ -913,21 +913,26 @@ static void sort_quiets(u16 *list, i16 *score, i16 n) {
 
 /* Pick from the captures already generated for unchecked quiescence. */
 u16 next_qcapture(Pos *p, MGen *g) {
-    u16 *list = g->list, move;
+    u16 *list = g->list, move, previous_target;
     i16 idx = g->idx, n = g->n, i, best, best_score;
     PCOUNT(c_nextmove);
     if (idx >= n) return 0;
     g->idx = idx + 1;
     if (idx + 1 == n) return list[idx];
 
+    /* -1 produces a target outside the destination bit mask. */
+    previous_target = (u16)g->previous_to << 6;
     best = idx;
     PCOUNT(c_nm_capscan);
     best_score = MVV_LVA(p, list[idx]);
     for (i = idx + 1; i < n; ++i) {
+        u16 candidate = list[i];
         i16 score;
         PCOUNT(c_nm_capscan);
-        score = MVV_LVA(p, list[i]);
-        if (score > best_score) {
+        score = MVV_LVA(p, candidate);
+        if (score > best_score ||
+            (score == best_score && (candidate & 0x0FC0U) == previous_target &&
+             (list[best] & 0x0FC0U) != previous_target)) {
             best = i;
             best_score = score;
         }

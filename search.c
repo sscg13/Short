@@ -611,7 +611,7 @@ static void sort_root(void) {
    (full staged generator) to find evasions, and score a mate properly.
    Returns the score from the side-to-move's point of view (negamax). */
 static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
-                     i16 check_possible) {
+                     i16 check_possible, i16 previous_to) {
     MGen mg;
     u16 m;
     i16 us, in_check, legal = 0;
@@ -674,6 +674,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         mg.list = movebuf[ply];
         mg.n = gen_caps(p, mg.list);
         mg.idx = 0;
+        mg.previous_to = previous_to;
     } else {
         best = -INF;
         mgen_init_evasions(&mg, ply);
@@ -718,7 +719,7 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
             child_check_possible = MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king);
         }
         score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1,
-                         child_check_possible);
+                         child_check_possible, (m >> 6) & 0x3F);
         undo_move(p, m, &u);
         if (score > best) best = score;      /* fail-soft: track the best move */
         if (score > alpha) {
@@ -832,7 +833,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             check_possible = MAY_GIVE_CHECK(CHECK_FROM(last), CHECK_TO(last),
                                             path_pc[ply - 1], king);
         }
-        score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible);
+        score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible,
+                        last ? (last >> 6) & 0x3F : -1);
         if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
         return score > best ? score : best;
     }
