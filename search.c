@@ -1149,7 +1149,17 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     } else
                         score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                     if (score > alpha && score < beta) {
-                        score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
+                        i16 pv_depth = depth - 1;
+                        /* Give an early quiet check that beat the scout window
+                           one extra reply ply in the full-window search. */
+                        if (ply > 0 && ply <= 6 && depth >= 4 && !in_check &&
+                            flags == 0 && u.cap == EMPTY && score < MATE - MAXPLY) {
+                            i16 king = p->ks[us ^ 1];
+                            if (MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king) &&
+                                is_attacked(p, king, us))
+                                pv_depth++;
+                        }
+                        score = -alphabeta(p, pv_depth, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
                 if (!ply) root_score[root_index - 1] = score;
