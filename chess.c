@@ -940,6 +940,46 @@ void mgen_init_evasions(MGen *g, i16 ply) {
    with the moves. Insertion sort is stable and, because most quiet scores tie
    at the same value, usually stops after one comparison per move; that is much
    cheaper than a full selection scan. */
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_ASM_QUIET_SORT)
+/* BX and BP are the move and score bases. SI is the byte offset of
+   the insertion hole, shared by ES's move list and SS's near scores. */
+static void sort_quiets_asm(u16 *list, i16 __near *score, i16 n);
+#pragma aux sort_quiets_asm = \
+    "push bp" \
+    "mov bp,ax" \
+    "mov word ptr [bp-2],7fffh" \
+    "dec cx" \
+    "jle quiet_sort_done" \
+    "mov es,dx" \
+    "mov di,2" \
+    "quiet_sort_next:" \
+    "mov si,di" \
+    "mov ax,[bp+si]" \
+    "mov dx,[bp+si-2]" \
+    "cmp dx,ax" \
+    "jge quiet_sort_ordered" \
+    "push word ptr es:[bx+si]" \
+    "quiet_sort_shift:" \
+    "mov [bp+si],dx" \
+    "mov dx,es:[bx+si-2]" \
+    "mov es:[bx+si],dx" \
+    "sub si,2" \
+    "mov dx,[bp+si-2]" \
+    "cmp dx,ax" \
+    "jl quiet_sort_shift" \
+    "pop dx" \
+    "mov es:[bx+si],dx" \
+    "mov [bp+si],ax" \
+    "quiet_sort_ordered:" \
+    "add di,2" \
+    "loop quiet_sort_next" \
+    "quiet_sort_done:" \
+    "pop bp" \
+    parm [bx dx] [ax] [cx] modify exact [ax cx dx si di es]
+
+#define sort_quiets(list, n) sort_quiets_asm((list), qscore + 1, (n))
+#else
 static void sort_quiets(u16 *list, i16 n) {
 #if defined(__WATCOMC__) && defined(__I86__)
     typedef i16 __near *ScorePtr;
@@ -969,6 +1009,7 @@ static void sort_quiets(u16 *list, i16 n) {
         *score_slot = score;
     }
 }
+#endif
 
 /* Pick from the captures already generated for unchecked quiescence. */
 u16 next_qcapture(Pos *p, MGen *g) {
