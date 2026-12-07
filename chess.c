@@ -662,55 +662,63 @@ i16 gen_caps(Pos *p, u16 *list) {
    entries of board[128] are always EMPTY, and the on-board squares are visited
    in ascending order, so the move order matches a full 0..127 sweep -> node
    counts unchanged. */
+/* Both ordinary generators use the existing DOS encoding tables. */
+#ifdef ASM_GENCAPS
+#define QUIET_FROM(sq) (mf[(sq)])
+#define QUIET_TO(sq)   (mt[(sq)])
+#else
+#define QUIET_FROM(sq) ((u16)sq2c(sq))
+#define QUIET_TO(sq)   ((u16)(sq2c(sq) << 6))
+#endif
 i16 gen_quiets(Pos *p, u16 *list) {
-    i16 n = 0, from, to, to2, pc, pt, us = p->side;
-    i16 i, d, fwd, r;
+    u16 *out = list;
+    i16 from, to, to2, pc, pt, us = p->side;
+    i16 color = us ? 8 : 0, fwd = us ? -16 : 16;
+    i16 promotion_rank = us ? 1 : 6, double_rank = us ? 6 : 1;
+    i16 i, d, r;
 
     PCOUNT(c_gen_quiets);
 
     for (from = 0; from < 128; from = (from + 9) & ~8) {
+        u16 from_bits;
         pc = p->board[from];
         if (!pc) continue;
-        if (CO(pc) != (us ? 8 : 0)) continue;
+        if (CO(pc) != color) continue;
         pt = TY(pc);
+        from_bits = QUIET_FROM(from);
 
-        if (pt == WP || pt == BP) {
-            i16 isW = (pc == WP), prank, srank;
-            fwd = isW ? 16 : -16;
+        if (pt == WP) {
             r = from >> 4;
-            prank = isW ? 6 : 1;   /* row index of from-square for a promoting push */
-            srank = isW ? 1 : 6;   /* row index of from-square for a double push */
-
-            if (r != prank) {
+            if (r != promotion_rank) {
                 to = from + fwd;
                 if ((to & 0x88) == 0 && p->board[to] == EMPTY) {
-                    list[n++] = MK(to, from, 0, 0);
-                    if (r == srank) {
+                    *out++ = from_bits | QUIET_TO(to);
+                    if (r == double_rank) {
                         to2 = from + 2 * fwd;
                         if ((to2 & 0x88) == 0 && p->board[to2] == EMPTY)
-                            list[n++] = MK(to2, from, 0, 0);
+                            *out++ = from_bits | QUIET_TO(to2);
                     }
                 }
             }
-        } else if (pt == WN || pt == BN) {
+        } else if (pt == WN) {
             for (i = 0; i < 8; i++) {
                 to = from + kn[i];
                 if ((to & 0x88) != 0) continue;
                 if (!p->board[to])
-                    list[n++] = MK(to, from, 0, 0);
+                    *out++ = from_bits | QUIET_TO(to);
             }
-        } else if (pt == WK || pt == BK) {
+        } else if (pt == WK) {
             for (i = 0; i < 8; i++) {
                 to = from + ki[i];
                 if ((to & 0x88) != 0) continue;
                 if (!p->board[to])
-                    list[n++] = MK(to, from, 0, 0);
+                    *out++ = from_bits | QUIET_TO(to);
             }
         } else {
             const i16 *dirs;
             i16 ndir;
-            if (pt == WB || pt == BB)      { dirs = bb; ndir = 4; }
-            else if (pt == WR || pt == BR) { dirs = rb; ndir = 4; }
+            if (pt == WB)      { dirs = bb; ndir = 4; }
+            else if (pt == WR) { dirs = rb; ndir = 4; }
             else                           { dirs = qd; ndir = 8; }
             for (i = 0; i < ndir; i++) {
                 d = dirs[i];
@@ -718,7 +726,7 @@ i16 gen_quiets(Pos *p, u16 *list) {
                 while ((to & 0x88) == 0) {
                     i16 tgt = p->board[to];
                     if (!tgt) {
-                        list[n++] = MK(to, from, 0, 0);
+                        *out++ = from_bits | QUIET_TO(to);
                         to += d;
                     } else {
                         break;
@@ -733,22 +741,22 @@ i16 gen_quiets(Pos *p, u16 *list) {
         if ((p->castle & 1) && p->board[0x04] == WK && p->board[0x07] == WR &&
             p->board[0x05] == EMPTY && p->board[0x06] == EMPTY &&
             !is_attacked(p, 0x04, 1) && !is_attacked(p, 0x05, 1) && !is_attacked(p, 0x06, 1))
-            list[n++] = MK(0x06, 0x04, MF_CASTLE, 0);
+            *out++ = MK(0x06, 0x04, MF_CASTLE, 0);
         if ((p->castle & 2) && p->board[0x04] == WK && p->board[0x00] == WR &&
             p->board[0x01] == EMPTY && p->board[0x02] == EMPTY && p->board[0x03] == EMPTY &&
             !is_attacked(p, 0x04, 1) && !is_attacked(p, 0x03, 1) && !is_attacked(p, 0x02, 1))
-            list[n++] = MK(0x02, 0x04, MF_CASTLE, 0);
+            *out++ = MK(0x02, 0x04, MF_CASTLE, 0);
     } else {
         if ((p->castle & 4) && p->board[0x74] == BK && p->board[0x77] == BR &&
             p->board[0x75] == EMPTY && p->board[0x76] == EMPTY &&
             !is_attacked(p, 0x74, 0) && !is_attacked(p, 0x75, 0) && !is_attacked(p, 0x76, 0))
-            list[n++] = MK(0x76, 0x74, MF_CASTLE, 0);
+            *out++ = MK(0x76, 0x74, MF_CASTLE, 0);
         if ((p->castle & 8) && p->board[0x74] == BK && p->board[0x70] == BR &&
             p->board[0x71] == EMPTY && p->board[0x72] == EMPTY && p->board[0x73] == EMPTY &&
             !is_attacked(p, 0x74, 0) && !is_attacked(p, 0x73, 0) && !is_attacked(p, 0x72, 0))
-            list[n++] = MK(0x72, 0x74, MF_CASTLE, 0);
+            *out++ = MK(0x72, 0x74, MF_CASTLE, 0);
     }
-    return n;
+    return (i16)(out - list);
 }
 
 /* full pseudo-legal list = captures + quiets (perft/protocol still use this) */
