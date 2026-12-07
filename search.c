@@ -474,7 +474,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    counts in move_count, so the LMR table behind it sees the same move numbers
    it would have seen anyway. */
 #define LMP_DEPTH 3
-static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
+static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 7, 20 };
 
 /* An ordinary move can uncover a ray from its source or attack from its
    destination. The geometry deliberately ignores intervening pieces. */
