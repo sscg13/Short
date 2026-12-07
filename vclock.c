@@ -365,11 +365,14 @@ typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
 /* Indexing by the full victim piece code changes the capture cost by
    -5/-65/-56/-11
    on 80286/8088/8086/80186. */
+/* The quiet sort sentinel changes the sort comparison cost by
+   -18/-78/-72/-34
+   on 80286/8088/8086/80186. */
 static const OrdCost ord_cost[4] = {
-    {  193,    95,   81,    124,    561,  296 }, /* 80286 */
-    {  513,   313,  267,    408,   1502,  974 }, /* 8088 */
-    {  449,   274,  234,    357,   1685,  853 }, /* 8086 */
-    {  274,   151,  129,    197,    879,  470 }, /* 80186 */
+    {  193,   77,   81,    124,    561,  296 }, /* 80286 */
+    {  513,  235,  267,    408,   1502,  974 }, /* 8088 */
+    {  449,  202,  234,    357,   1685,  853 }, /* 8086 */
+    {  274,  117,  129,    197,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -597,10 +600,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19704,  /* 80286 */
-    63581,  /* 8088 */
-    55053,  /* 8086 */
-    31458,  /* 80186 */
+    19565,  /* 80286 */
+    62987,  /* 8088 */
+    54504,  /* 8086 */
+    31197,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

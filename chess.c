@@ -26,10 +26,9 @@ u16 movebuf[32][256];
 /* Quiet-ordering scratch: the history score of every candidate in the list
    being sorted. next_move scores a quiet list once and sorts it in full
    before returning its first move, so these scores are dead before any
-   descendant can start a list of its own: one 512-byte row covers the whole
-   search. (The old code re-read the history matrix on every scan, which is
-   what this replaces.) */
-static i16 qscore[256];
+   descendant can start a list of its own. Slot zero is the insertion-sort
+   sentinel. Move i has its score in slot i + 1. */
+static i16 qscore[257];
 
 /* ---- incremental Zobrist (position signature) ----
    Piece-square keys are indexed by [piece][compact square]; compact squares
@@ -894,20 +893,23 @@ void mgen_init_evasions(MGen *g, i16 ply) {
    with the moves. Insertion sort is stable and, because most quiet scores tie
    at the same value, usually stops after one comparison per move; that is much
    cheaper than a full selection scan. */
-static void sort_quiets(u16 *list, i16 *score, i16 n) {
-    i16 i, j, s;
-    u16 m;
+static void sort_quiets(u16 *list, i16 n) {
+    i16 i;
+    qscore[0] = 32767;  /* Maximum i16 score stops the scan at the front. */
     for (i = 1; i < n; i++) {
-        m = list[i]; s = score[i];
-        j = i;
-        while (j > 0) {
-            PCOUNT(c_nm_qsort);
-            if (score[j - 1] >= s) break;
-            score[j] = score[j - 1];
+        u16 move = list[i];
+        i16 score = qscore[i + 1], j = i;
+        for (;;) {
+            i16 previous = qscore[j];
+            /* Charge only comparisons between actual moves. */
+            if (j) PCOUNT(c_nm_qsort);
+            if (previous >= score) break;
+            qscore[j + 1] = previous;
             list[j] = list[j - 1];
             j--;
         }
-        list[j] = m; score[j] = s;
+        list[j] = move;
+        qscore[j + 1] = score;
     }
 }
 
@@ -1051,13 +1053,15 @@ quiets:
                     /* A quiet advance to the seventh creates a promotion threat. */
                     if (pt == 1 && (to & 0x38) == seventh_rank && s < 96) s = 96;
                 }
-                qscore[i] = s;
+                qscore[i + 1] = s;
             }
             /* gen_quiets appends any legal castles after the other quiets.
                Put them near the front without testing every quiet for a flag. */
-            while (i > 0 && mfl(g->list[i - 1]) == MF_CASTLE)
-                qscore[--i] = FM_BONUS - 1;
-            sort_quiets(g->list, qscore, g->n);
+            while (i > 0 && mfl(g->list[i - 1]) == MF_CASTLE) {
+                qscore[i] = FM_BONUS - 1;
+                i--;
+            }
+            sort_quiets(g->list, g->n);
         }
         while (g->idx < g->n) {
             u16 q = g->list[g->idx++];
