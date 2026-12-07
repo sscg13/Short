@@ -365,21 +365,25 @@ static const i16 qhist_depth_weight[23] = {
 
 /* A negative depth penalizes a failed quiet. Scale the magnitude once
    for each history, then apply the same sign to both updates. */
-static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth, i16 previous_to) {
+static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth,
+                         i16 previous_to, i16 update_general) {
     i16 to = (m >> 6) & 0x3F;
-#if defined(__WATCOMC__) && defined(__I86__)
-    /* White codes 1..6 and black codes 9..14 fill twelve history rows.
-       Remove the gap before addressing the whole near array by bytes. */
-    u16 row = (u16)(pc - 1 - (side << 1));
-    i16 __near *h = (i16 __near *)((u8 __near *)&qhist + (row << 7) + (to << 1));
-#else
-    i16 *h = &qhist[side][TY(pc) - 1][to];
-#endif
-    i16 v = *h;
     i16 depth = signed_depth < 0 ? -signed_depth : signed_depth;
     i16 weight = QH_DEPTH_WEIGHT(depth);
-    i16 delta = signed_depth < 0 ? -weight : weight;
-    *h = (i16)(v + delta - qhist_decay(v, weight));
+    i16 delta;
+    if (update_general) {
+#if defined(__WATCOMC__) && defined(__I86__)
+        /* White codes 1..6 and black codes 9..14 fill twelve history rows.
+           Remove the gap before addressing the whole near array by bytes. */
+        u16 row = (u16)(pc - 1 - (side << 1));
+        i16 __near *h = (i16 __near *)((u8 __near *)&qhist + (row << 7) + (to << 1));
+#else
+        i16 *h = &qhist[side][TY(pc) - 1][to];
+#endif
+        i16 v = *h;
+        delta = signed_depth < 0 ? -weight : weight;
+        *h = (i16)(v + delta - qhist_decay(v, weight));
+    }
     /* A sub-scale update rounds to zero in the byte history. */
     if (previous_to >= 0 && weight >= REPLY_HIST_SCALE) {
         i8 *reply = &reply_history[side][previous_to][to];
@@ -1289,7 +1293,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, depth, mg.previous_to);
+                        /* A shallow king evasion is evidence for this check,
+                           but gives little information about other quiets. */
+                        qhist_update(us, pc, m, depth, mg.previous_to,
+                                     !(in_check && depth <= 3 && TY(pc) == WK));
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -1304,7 +1311,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
                         qhist_update(us, pc, m, -history_depth,
-                                     mg.previous_to);
+                                     mg.previous_to, 1);
                 }
             } else {
                 undo_move(p, m, &u);
