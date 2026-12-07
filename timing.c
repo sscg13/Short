@@ -149,26 +149,30 @@ static u32 bios_data_ticks(void) {
    the latch gives a lower bound on how many full periods have passed. */
 static u32 search_count;               /* extended 1.193 MHz count */
 static u32 search_start_tick;
+static u8 search_bios_mode;           /* 0 PIT only, 1 low-word check, 2 midnight window */
 static u16 search_raw;                 /* last raw counter sample */
 
 i16 timing_search_start(void) {
     u16 phase;
-    u32 t;
+    u32 t, bios;
     if (!timer_ok) return 0;
     t = tick_and_phase(&phase);
+    bios = bios_data_ticks();
     search_start_tick = t;
+    /* The BIOS data area must agree with the anchor, allowing for a tick
+       at the boundary. Keep the original PIT path on other systems. */
+    search_bios_mode = 0;
+    if (t < BIOS_TICKS_PER_DAY &&
+        (bios == t || bios == t + 1 || (t + 1 == BIOS_TICKS_PER_DAY && bios == 0)))
+        search_bios_mode = t >= BIOS_TICKS_PER_DAY - SEARCH_MAX_TICKS ? 2 : 1;
     search_count = ((t & 0xFFFFUL) << 16) | phase;
     search_raw = (u16)(0u - phase);
     return 1;
 }
 
-u32 timing_search_counts(void) {
-    u32 tick;
-    u16 raw;
-    if (!timer_ok) return search_count;
-
-    tick = bios_data_ticks();
-    raw = pit0_latch();
+static u32 search_confirm_periods(void) {
+    u32 tick = bios_data_ticks();
+    u16 raw = pit0_latch();
     search_count += (u16)(search_raw - raw);
     search_raw = raw;
 
@@ -179,6 +183,22 @@ u32 timing_search_counts(void) {
         i16 missed = (i16)((u16)tick - (u16)(search_count >> 16));
         if (missed > 0) search_count += (u32)(u16)missed << 16;
     }
+    return search_count;
+}
+
+u32 timing_search_counts(void) {
+    const volatile u16 __far *counter = MK_FP(0x40, 0x6c);
+    u16 bios_low, raw;
+    if (!timer_ok) return search_count;
+    if (search_bios_mode == 2) return search_confirm_periods();
+
+    bios_low = counter[0];
+    raw = pit0_latch();
+    search_count += (u16)(search_raw - raw);
+    search_raw = raw;
+    /* Check the full tick only if the inexpensive sample is ahead. */
+    if (search_bios_mode && (i16)(bios_low - (u16)(search_count >> 16)) > 0)
+        return search_confirm_periods();
     return search_count;
 }
 
