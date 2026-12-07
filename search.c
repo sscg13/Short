@@ -1025,7 +1025,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        /* A recent search below beta can expose a tactical liability. */
+        if (eval - depth * RFP_MARGIN >= beta &&
+            !(ttm && tt.depth >= depth - 1 && tt.score < beta &&
+              (tt.flag == TT_EXACT || tt.flag == TT_UPPER) &&
+              !upcoming && rep_prev_path[rep_n - 1] == -1)) {
             i16 differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
