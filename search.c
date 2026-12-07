@@ -1095,6 +1095,17 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             R = (R > 1) ? (i16)(R - 1) : 0;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
+                        /* Give quiet pawn threats against major pieces one ply
+                           back so the scout can see the opponent's response. */
+                        if (new_depth < depth - 1 && (pc == WP || pc == BP) && !in_check) {
+                            i16 ahead = mto(m) + (us ? -16 : 16);
+                            i16 enemy_rook = us ? WR : BR;
+                            if ((!((ahead - 1) & 0x88) &&
+                                 (u16)(p->board[ahead - 1] - enemy_rook) <= 1U) ||
+                                (!((ahead + 1) & 0x88) &&
+                                 (u16)(p->board[ahead + 1] - enemy_rook) <= 1U))
+                                new_depth++;
+                        }
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
