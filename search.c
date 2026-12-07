@@ -1357,6 +1357,12 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
                 fail_high_move = 0;
+                /* The scout scores are upper bounds. Keep the last exact
+                   winner first for the first banked retry and sort the
+                   alternatives normally. The retry replaces its score. */
+                if (banked && d >= 5 && delta == ASP_DELTA &&
+                    root_m[0] == bestm && bm != bestm)
+                    root_score[0] = INF;
                 asp_lo -= delta;
                 if (asp_lo < -INF) asp_lo = -INF;
             } else {
