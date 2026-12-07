@@ -72,7 +72,7 @@ i16 search_tune_option(const char *name, const char *value) {
             if (*end || v < p->min || v > p->max) return -1;
             if (*p->value != (i16)v) {
                 *p->value = (i16)v;
-                lmr_build();  /* refresh LMR and SEE tables outside search */
+                lmr_build();  /* refresh search tables outside search */
                 tt_clear();
                 search_clear_ordering();
             }
@@ -467,7 +467,11 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    counts in move_count, so the LMR table behind it sees the same move numbers
    it would have seen anyway. */
 #define LMP_DEPTH 3
-static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
+#ifdef TUNE
+static u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 0, 0 };
+#else
+static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, LMP_DEPTH2_MOVES, LMP_DEPTH3_MOVES };
+#endif
 
 /* An ordinary move can uncover a ray from its source or attack from its
    destination. The geometry deliberately ignores intervening pieces. */
@@ -571,6 +575,8 @@ static const u16 lmr_ln[64] = {
 void lmr_build(void) {
     i32 d, m;
 #ifdef TUNE
+    lmp_moves[2] = (u8)LMP_DEPTH2_MOVES;
+    lmp_moves[3] = (u8)LMP_DEPTH3_MOVES;
     for (d = 0; d <= PVS_SEE_DEPTH; ++d) {
         pvs_see_threshold[0][d] = (i16)(-SEE_QUIET_MARGIN * d);
         pvs_see_threshold[1][d] = (i16)(-SEE_CAPTURE_MARGIN * d * d);

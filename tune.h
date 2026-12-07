@@ -16,7 +16,9 @@
     X(SEE_CAPTURE_MARGIN,  20,  0,  80, 4) \
     X(ASP_DELTA,           35, 10, 200, 10) \
     X(LMR_BASE_Q8,        192,  0, 384, 16) \
-    X(LMR_SCALE_Q8,       128, 64, 192, 6)
+    X(LMR_SCALE_Q8,       128, 64, 192, 6) \
+    X(LMP_DEPTH2_MOVES,    12,  6,  24, 4) \
+    X(LMP_DEPTH3_MOVES,    20, 10,  36, 4)
 
 #ifdef TUNE
 #define TUNE_DECLARE(name, value, min, max, step) extern i16 name;
