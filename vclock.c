@@ -608,8 +608,8 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
     18781,  /* 80286 */
-    60275,  /* 8088 */
-    52081,  /* 8086 */
+    60281,  /* 8088 */
+    52078,  /* 8086 */
     29929,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {

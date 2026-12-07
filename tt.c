@@ -156,6 +156,16 @@ void tt_new_search(void) {
     tt_generation = (u8)(tt_generation + 2);
 }
 
+/* A root previously searched below another move may already have an exact
+   result. This check leaves the replacement generation and counters alone. */
+i16 tt_has_recent_exact(const Pos *p, i16 min_depth) {
+    u16 slot = TT_INDEX(p);
+    const TTEnt *e = TT_ENTRY(slot);
+    return TT_DEPTH(e->info) >= min_depth && TT_FLAG(e->info) == TT_EXACT &&
+           e->move && (e->stamp & TT_GENERATION_MASK) == tt_generation &&
+           e->key == p->sig;
+}
+
 /* probe: 1 on a hit. Fills the stored move/score/flag/depth/eval. The stored
    node-relative mate score is translated back to root-relative at the caller's
    ply; bounds/ordering decisions are left to the caller. */

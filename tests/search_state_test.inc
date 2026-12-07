@@ -204,6 +204,16 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        tt_store(&p, remembered, 7, 40, TT_EXACT, 0, 0, 0);
+        st_check(tt_has_recent_exact(&p, 6) && !tt_has_recent_exact(&p, 8) &&
+                 !tt_has_recent_exact(&original, 6),
+                 "TT time check requires an exact recent result for this key");
+        tt_new_search();
+        st_check(!tt_has_recent_exact(&p, 6), "TT time check ignores a stale exact result");
+        tt_store(&original, replacement, 5, 30, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && !tt_has_recent_exact(&original, 5),
+                 "TT time check does not refresh age or accept a one-sided bound");
+        tt_clear();
         p.sig = 0xC000;
         original.sig = 0xD000;
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
