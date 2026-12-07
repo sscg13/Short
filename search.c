@@ -380,7 +380,8 @@ static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth, i16 previous
     i16 weight = QH_DEPTH_WEIGHT(depth);
     i16 delta = signed_depth < 0 ? -weight : weight;
     *h = (i16)(v + delta - qhist_decay(v, weight));
-    if (previous_to >= 0) {
+    /* A sub-scale update rounds to zero in the byte history. */
+    if (previous_to >= 0 && weight >= REPLY_HIST_SCALE) {
         i8 *reply = &reply_history[side][previous_to][to];
         weight = (i16)((u16)weight / REPLY_HIST_SCALE);
         if (weight > REPLY_HIST_MAX) weight = REPLY_HIST_MAX;

@@ -205,12 +205,14 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
 /* Skipping the castling mask after rights expire changes board make/undo costs by
    -6/-19/-18/-4
    on 80286/8088/8086/80186. */
+/* Skipping no-op reply-history updates changes rn/rm by -4/-47/-63/-18 cycles per node
+   on the 80286/8088/8086/80186. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,   5343, 135646,    940,    520,   2662,   4504,   1872,   2451,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  11581, 465065,   2993,   1897,   8696,  15476,   4481,   5486,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,   9472, 413168,   2578,   1636,   7999,  12971,   3417,   4545,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,   6958, 215267,   1476,    907,   4669,   6999,   2774,   3347,   1181,   1228 }, /* 80186 */
+    {    656,      0,   4614,   5343, 135646,    940,    520,   2662,   4504,   1868,   2447,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,  11581, 465065,   2993,   1897,   8696,  15476,   4434,   5439,   2246,   2389 }, /* 8088 */
+    {   1693,      0,  10353,   9472, 413168,   2578,   1636,   7999,  12971,   3354,   4482,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,   6958, 215267,   1476,    907,   4669,   6999,   2756,   3329,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -625,10 +627,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18547,  /* 80286 */
-    59264,  /* 8088 */
-    51064,  /* 8086 */
-    29474,  /* 80186 */
+    18543,  /* 80286 */
+    59217,  /* 8088 */
+    51001,  /* 8086 */
+    29456,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
