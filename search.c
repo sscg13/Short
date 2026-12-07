@@ -846,8 +846,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                rejects a wrongly-owned move from a collided entry. */
             PCOUNT(c_tt_hit);
             ttm = tt.move;
+            /* The key omits the halfmove clock. When ten reversible plies
+               can draw, keep the move and static eval but search the bound again. */
             if (node_type != NODE_PV && tt.depth >= depth && tt.score >= best &&
-                rep_prev_path[rep_n - 1] == -1) {
+                rep_prev_path[rep_n - 1] == -1 && half < MAX_HALF - 10) {
                 if (tt.flag == TT_EXACT) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
                 if (tt.flag == TT_LOWER && tt.score >= beta) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
                 if (tt.flag == TT_UPPER && tt.score <= alpha) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
