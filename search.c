@@ -1277,7 +1277,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
-    u16 bestm = 0;
+    u16 bestm = 0, prior_bestm = 0;
     Score prev = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
@@ -1331,6 +1331,16 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
                    through another completed fail-high of the same move. */
+                /* A late first pass that confirms the same move for a
+                   third depth can leave the remaining time in the bank. */
+                if (banked && d >= 6 && delta == ASP_DELTA && bm == bestm &&
+                    bestm == prior_bestm && root_m[0] == bestm &&
+                    bsc < MATE - MAXPLY &&
+                    (vtime_mode ? vclock_soft_retry_stop() :
+                     (soft_deadline > 0 && soft_deadline < deadline && search_clock() >= soft_deadline))) {
+                    dbgf("clock: stable fail-high at depth %d\n", d);
+                    goto finish_search;
+                }
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
                 asp_hi += delta;
@@ -1345,6 +1355,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             break;
         }
         prev = bsc;
+        prior_bestm = bestm;
         bestm = bm;
         cum += nodes_search;
 #ifdef DBG_LOG
@@ -1404,6 +1415,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             extra_depth_available = 0;
         }
     }
+finish_search:
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
        Do not return a merely pseudo-legal root move after an early timeout. */
