@@ -367,7 +367,14 @@ static const i16 qhist_depth_weight[23] = {
    for each history, then apply the same sign to both updates. */
 static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth, i16 previous_to) {
     i16 to = (m >> 6) & 0x3F;
+#if defined(__WATCOMC__) && defined(__I86__)
+    /* White codes 1..6 and black codes 9..14 fill twelve history rows.
+       Remove the gap before addressing the whole near array by bytes. */
+    u16 row = (u16)(pc - 1 - (side << 1));
+    i16 __near *h = (i16 __near *)((u8 __near *)&qhist + (row << 7) + (to << 1));
+#else
     i16 *h = &qhist[side][TY(pc) - 1][to];
+#endif
     i16 v = *h;
     i16 depth = signed_depth < 0 ? -signed_depth : signed_depth;
     i16 weight = QH_DEPTH_WEIGHT(depth);

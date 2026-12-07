@@ -1088,7 +1088,7 @@ quiets:
                it started with; the old code re-read the 768-byte matrix on
                every scan, which was 13.8 history lookups per node. */
 #if defined(__WATCOMC__) && defined(__I86__)
-            history = (i16 (__near *)[6][64]) &qhist[p->side];
+            history = (i16 (__near *)[6][64])(p->side ? &qhist[1] : &qhist[0]);
 #else
             history = &qhist[p->side];
 #endif
@@ -1197,7 +1197,7 @@ int order_bench(void) {
         else quiets[nq++] = m;
     }
 #if defined(__WATCOMC__) && defined(__I86__)
-    history = (i16 (__near *)[6][64]) &qhist[pos.side];
+    history = (i16 (__near *)[6][64])(pos.side ? &qhist[1] : &qhist[0]);
 #else
     history = &qhist[pos.side];
 #endif
