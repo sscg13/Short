@@ -1013,6 +1013,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 
     {
         i16 first = 1;                     /* PVS: first legal move gets the full window */
+        i16 searched_quiet = 0;
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
@@ -1029,12 +1030,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             if (m == ttm && (!pc || CO(pc) != (us ? 8 : 0))) continue;
             flags = m & 0xF000U;
             /* Late-move pruning takes precedence over SEE at its eligible
-               depths. The depth-one deficit can lower the move threshold. */
+               depths. At depth one, a static deficit can lower the move
+               threshold once an ordinary quiet has reached search. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 to = mto(m), captured = p->board[to];
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
-                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
+                     (depth == 1 && searched_quiet && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
                     if (probe <= 0) {
@@ -1085,6 +1087,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 i16 history_depth = depth;
                 legal = 1;
                 move_count++;
+                if (depth == 1 && flags == 0 && u.cap == EMPTY) searched_quiet = 1;
                 /* En passant already resets the clock as a pawn move. */
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (!ply) root_move_start = nodes_search;
