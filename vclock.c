@@ -400,6 +400,9 @@ static const i16 tt_store_adjustment[4] = {
     -211, -678, -740, -429
 };
 
+/* Lookup and miss bookkeeping for recursive quiescence evals. */
+static const i32 q_eval_probe_cost[4] = { 326, 986, 720, 439 };
+
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
     i64 r = (i64)(nnue_enabled ? w->rn : w->rm) * (c_anodes + c_qnodes);
@@ -417,6 +420,7 @@ static i64 vclock_cyc(void) {
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
+    r += (i64)q_eval_probe_cost[vcpu_model] * c_q_eval_probe;
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -603,10 +607,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19471,  /* 80286 */
-    62690,  /* 8088 */
-    54255,  /* 8086 */
-    31093,  /* 80186 */
+    19221,  /* 80286 */
+    61822,  /* 8088 */
+    53448,  /* 8086 */
+    30649,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -687,6 +691,7 @@ void vclock_reset(void) {
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;
+    c_q_eval_probe = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
     c_nm_tt = c_nm_capscan = c_nm_qscan = c_nm_qret = c_nm_killer = c_nm_qsort = 0;

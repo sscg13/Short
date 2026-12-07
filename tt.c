@@ -35,6 +35,17 @@
 #define TT_EXTRA_MASK (TT_EXTRA_ENTRIES - 1)
 #define TT_EVAL_VALID 1
 #define TT_GENERATION_MASK 0xFE
+#define Q_EVAL_ENTRIES 128
+
+/* Private static evals for recursive quiescence keep capture sequences
+   from replacing entries used for full-depth search. */
+#if defined(__WATCOMC__) && !defined(__386__)
+static Sig __near q_eval_keys[Q_EVAL_ENTRIES];
+static Score __near q_eval_scores[Q_EVAL_ENTRIES];
+#else
+static Sig q_eval_keys[Q_EVAL_ENTRIES];
+static Score q_eval_scores[Q_EVAL_ENTRIES];
+#endif
 
 typedef struct {
     Sig key;               /* full position signature */
@@ -59,6 +70,7 @@ static TTEnt tt_extra[TT_EXTRA_ENTRIES];
 i32 c_tt_probe = 0;                 /* tt_probe entries */
 i32 c_tt_store = 0;                 /* tt_store entries */
 i32 c_tt_eval = 0;                  /* tt_store_eval attempts */
+i32 c_q_eval_probe = 0;             /* recursive quiescence cache probes */
 i32 c_tt_hit = 0;                   /* probe hits seen by the search */
 i32 c_tt_cut = 0;                   /* probe cutoffs taken */
 #endif
@@ -125,6 +137,19 @@ void tt_clear(void) {
         tt_table[i].stamp = 0;
     }
     memset(tt_extra, 0, sizeof tt_extra);
+    memset(q_eval_keys, 0, sizeof q_eval_keys);
+}
+
+Score tt_recursive_qeval(Pos *p) {
+    u16 slot = tt_fold_key(&p->sig) & (Q_EVAL_ENTRIES - 1);
+    Score score;
+    PCOUNT(c_q_eval_probe);
+    if (q_eval_keys[slot] == p->sig && p->sig != 0)
+        return q_eval_scores[slot];
+    score = evaluate(p);
+    q_eval_keys[slot] = p->sig;
+    q_eval_scores[slot] = score;
+    return score;
 }
 
 void tt_new_search(void) {

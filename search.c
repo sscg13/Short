@@ -665,7 +665,8 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     us = p->side;
     in_check = check_possible && is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
-        Score stand = evaluate(p);
+        Score stand = qd < MAX_QDEPTH && nnue_active && nnue_enabled
+                     ? tt_recursive_qeval(p) : evaluate(p);
         /* Return the fail-soft cutoff before initializing the move-loop best. */
         if (stand >= beta) return stand;
         best = stand > -INF ? stand : -INF;
@@ -1628,6 +1629,7 @@ int profile(int depth) {
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;
+    c_q_eval_probe = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
     c_see = c_see_step = 0;
@@ -1710,6 +1712,7 @@ int profile(int depth) {
     printf("profile tt_probe=%ld tt_store=%ld tt_eval=%ld tt_hit=%ld tt_cut=%ld\n",
            (long)c_tt_probe, (long)c_tt_store, (long)c_tt_eval,
            (long)c_tt_hit, (long)c_tt_cut);
+    printf("profile q_eval_probe=%ld\n", (long)c_q_eval_probe);
     printf("profile see=%ld see_step=%ld\n", (long)c_see, (long)c_see_step);
     printf("profile lmp=%ld probes=%ld see_probes=%ld\n",
            (long)c_lmp, (long)c_lmp_probe, (long)c_see_probe);
