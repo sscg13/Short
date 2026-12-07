@@ -1137,9 +1137,12 @@ u16 next_move(Pos *p, MGen *g) {
     case MG_QUIETS:
 quiets:
         if (g->idx == 0) {
+            u16 *list = g->list;
+            u16 cm = g->cm, fm = g->fm;
+            i16 n;
             i16 seventh_rank = p->side ? 0x08 : 0x30;
             const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
-            g->n = gen_quiets(p, g->list);
+            g->n = n = gen_quiets(p, list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
                it started with; the old code re-read the 768-byte matrix on
@@ -1149,8 +1152,8 @@ quiets:
 #else
             history = &qhist[p->side];
 #endif
-            for (i = 0; i < g->n; i++) {
-                u16 q = g->list[i];
+            for (i = 0; i < n; i++) {
+                u16 q = list[i];
                 i16 to = (q >> 6) & 0x3F;
                 i16 pt = TY(p->board[mfrom(q)]);
                 i16 s;
@@ -1160,8 +1163,8 @@ quiets:
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
-                if (q == g->cm) s = CM_BONUS;
-                else if (q == g->fm) s = FM_BONUS;
+                if (q == cm) s = CM_BONUS;
+                else if (q == fm) s = FM_BONUS;
                 else {
                     if (reply) s += reply[to] * REPLY_HIST_SCALE;
                     /* A quiet advance to the seventh creates a promotion threat. */
@@ -1171,11 +1174,11 @@ quiets:
             }
             /* gen_quiets appends any legal castles after the other quiets.
                Put them near the front without testing every quiet for a flag. */
-            while (i > 0 && mfl(g->list[i - 1]) == MF_CASTLE) {
+            while (i > 0 && mfl(list[i - 1]) == MF_CASTLE) {
                 qscore[i] = FM_BONUS - 1;
                 i--;
             }
-            sort_quiets(g->list, g->n);
+            sort_quiets(list, n);
         }
         while (g->idx < g->n) {
             u16 q = g->list[g->idx++];
