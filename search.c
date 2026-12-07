@@ -1092,6 +1092,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                            gets one ply back if it still arrives late. */
                         if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
                             R = (R > 1) ? (i16)(R - 1) : 0;
+                        else if (R && node_type == NODE_CUT && !in_check &&
+                                 (king_line[(u8)(CHECK_TO(m) - p->ks[us ^ 1])] & KING_ADJACENT))
+                            R--;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
