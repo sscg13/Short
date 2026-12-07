@@ -620,6 +620,7 @@ static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
 static i32 root_attempt_start, root_move_start, root_best_effort;
+static Score root_second_score;
 
 /* Sort by the last search's scores, retaining the previous order on ties. */
 static void sort_root(void) {
@@ -811,6 +812,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         sort_root();
         root_attempt_start = nodes_search;
         root_best_effort = 0;
+        root_second_score = -INF;
     }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
@@ -1152,7 +1154,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
-                if (!ply) root_score[root_index - 1] = score;
+                if (!ply) {
+                    Score other = score > best ? best : score;
+                    root_score[root_index - 1] = score;
+                    if (other > root_second_score) root_second_score = other;
+                }
                 if (score > best) {
                     best = score;
                     bestmove = m;
@@ -1451,6 +1457,15 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             printf("\n");
             fflush(stdout);
         }
+        /* Save time when the best move held its place and the other legal
+           moves all scored below it by a clear margin at this depth. */
+        if (banked && !node_limit && d >= 5 && bm && bm == previous_move &&
+            bsc > -MATE + MAXPLY && bsc < MATE - MAXPLY &&
+            root_second_score > -INF && root_second_score <= bsc - 35 &&
+            (vtime_mode ? vclock_early_soft_hit() :
+             (deadline > soft_deadline && soft_deadline > t0 &&
+              search_clock() >= soft_deadline - (soft_deadline - t0) / 4)))
+            break;
         /* At the soft deadline, a new best move can earn one more depth.
            With a time bank, a stable best move can use the same allowance
            if most of the final aspiration pass went to alternatives. */

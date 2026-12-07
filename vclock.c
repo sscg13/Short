@@ -619,10 +619,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18570,  /* 80286 */
-    59503,  /* 8088 */
-    51345,  /* 8086 */
-    29538,  /* 80186 */
+    18572,  /* 80286 */
+    59509,  /* 8088 */
+    51354,  /* 8086 */
+    29543,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -735,6 +735,11 @@ i16 vclock_soft_hit(void) {
     return vsoft_cyc > 0 && vclock_cyc() >= vsoft_cyc;
 }
 
+i16 vclock_early_soft_hit(void) {
+    return vsoft_cyc > 0 && vsoft_cyc < vbudget_cyc &&
+           vclock_cyc() >= vsoft_cyc - vsoft_cyc / 4;
+}
+
 i16 vclock_soft_retry_stop(void) {
     return vsoft_cyc < vbudget_cyc && vclock_soft_hit();
 }
@@ -841,6 +846,7 @@ void vclock_reset(void) { vtotal_nodes = 0; }
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) { *soft_ms = *hard_ms = 0; }
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
 i16 vclock_soft_hit(void) { return 0; }
+i16 vclock_early_soft_hit(void) { return 0; }
 i16 vclock_soft_retry_stop(void) { return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }
