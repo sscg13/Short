@@ -1283,6 +1283,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
     u16 bestm = 0, prior_bestm = 0;
+    u16 root_hint;
     Score prev = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
@@ -1291,6 +1292,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     time_test_depth = 0;
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
+    root_hint = banked ? tt_recent_exact_move(p, 4) : 0;
     tt_new_search();
     /* Retain quiet ordering across turns while gradually expiring the
        bonuses and penalties learned in earlier positions. */
@@ -1302,7 +1304,9 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                     qhist[side][kind][square] /= 2;
     }
     root_n = gen_moves(p, root_m);
-    for (i = 0; i < root_n; i++) root_score[i] = 0;
+    /* The stable root sort picks the hint first if it is in the move list.
+       The first search pass replaces this priority with actual scores. */
+    for (i = 0; i < root_n; i++) root_score[i] = root_m[i] == root_hint;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
     for (d = 1; d <= maxdepth; d++) {
         Score asp_lo = -INF, asp_hi = INF, bsc = -INF;

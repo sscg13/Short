@@ -156,6 +156,17 @@ void tt_new_search(void) {
     tt_generation = (u8)(tt_generation + 2);
 }
 
+/* Read a move from the current generation without refreshing its age. */
+u16 tt_recent_exact_move(const Pos *p, i16 min_depth) {
+    u16 slot = TT_INDEX(p);
+    const TTEnt *e = TT_ENTRY(slot);
+    u8 info = e->info;
+    if (TT_DEPTH(info) >= min_depth && TT_FLAG(info) == TT_EXACT &&
+        (e->stamp & TT_GENERATION_MASK) == tt_generation && e->key == p->sig)
+        return e->move;
+    return 0;
+}
+
 /* probe: 1 on a hit. Fills the stored move/score/flag/depth/eval. The stored
    node-relative mate score is translated back to root-relative at the caller's
    ply; bounds/ordering decisions are left to the caller. */

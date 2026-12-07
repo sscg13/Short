@@ -423,6 +423,7 @@ typedef struct {
     i16 eval_valid;
 } TTData;
 void tt_clear(void);                                    /* empty the table */
+u16 tt_recent_exact_move(const Pos *p, i16 min_depth);
 void tt_new_search(void);                               /* advance the game-search generation */
 i16 tt_probe(Pos *p, i16 ply, TTData *data);             /* 1 = hit */
 Score tt_recursive_qeval(Pos *p);                      /* cached NNUE eval */
