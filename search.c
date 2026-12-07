@@ -849,7 +849,18 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
             if (node_type != NODE_PV && tt.depth >= depth && tt.score >= best &&
                 rep_prev_path[rep_n - 1] == -1) {
                 if (tt.flag == TT_EXACT) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
-                if (tt.flag == TT_LOWER && tt.score >= beta) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
+                if (tt.flag == TT_LOWER && tt.score >= beta) {
+                    /* A stored quiet fail-high is weaker evidence than a fresh
+                       cutoff. Reward the ordinary history at half weight. */
+                    if (ttm && mfl(ttm) == 0 && p->board[mto(ttm)] == EMPTY) {
+                        i16 pc = p->board[mfrom(ttm)];
+                        if (pc != EMPTY && CO(pc) == (p->side ? 8 : 0))
+                            qhist_update(p->side, pc, ttm, (depth * depth + 1) >> 1, -1);
+                    }
+                    PCOUNT(c_tt_cut);
+                    rep_n--;
+                    return tt.score;
+                }
                 if (tt.flag == TT_UPPER && tt.score <= alpha) { PCOUNT(c_tt_cut); rep_n--; return tt.score; }
             }
         }
