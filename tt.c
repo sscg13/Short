@@ -35,7 +35,7 @@
 #define TT_EXTRA_MASK (TT_EXTRA_ENTRIES - 1)
 #define TT_EVAL_VALID 1
 #define TT_GENERATION_MASK 0xFE
-#define Q_EVAL_ENTRIES 128
+#define Q_EVAL_ENTRIES 256
 
 /* Private static evals for recursive quiescence keep capture sequences
    from replacing entries used for full-depth search. */
