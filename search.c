@@ -621,6 +621,7 @@ static u16 root_m[256];
 static Score root_score[256];
 static i16 root_n;
 static i32 root_attempt_start, root_move_start, root_best_effort;
+static u16 root_verified_move;
 
 /* Sort by the last search's scores, retaining the previous order on ties. */
 static void sort_root(void) {
@@ -812,6 +813,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         sort_root();
         root_attempt_start = nodes_search;
         root_best_effort = 0;
+        root_verified_move = 0;
     }
     pv_len[ply] = 0;                             /* no best line yet at this ply */
     PCOUNT(c_anodes);
@@ -1153,7 +1155,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half, NODE_PV);
                     }
                 }
-                if (!ply) root_score[root_index - 1] = score;
+                if (!ply) {
+                    root_score[root_index - 1] = score;
+                    /* Keep the last completed re-search that raised alpha.
+                       A later interrupted child can still change the PV. */
+                    if (root_index > 1 && !stop_now && score > alpha0 && score < beta)
+                        root_verified_move = m;
+                }
                 if (score > best) {
                     best = score;
                     bestmove = m;
@@ -1401,8 +1409,12 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             else delta *= 2;
         }
         if (stop_now) {
-            if (fail_high_move && !node_limit && (vtime_mode || deadline > 0))
-                bestm = fail_high_move;
+            if (!node_limit && (vtime_mode || deadline > 0)) {
+                if (banked && bestm && root_m[0] == bestm && root_verified_move)
+                    bestm = root_verified_move;
+                else if (fail_high_move)
+                    bestm = fail_high_move;
+            }
             break;
         }
         prev = bsc;
