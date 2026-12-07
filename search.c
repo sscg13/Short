@@ -946,8 +946,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        The shallow search enters this ply itself, so temporarily pop its path. */
     if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
         !in_check && !ttm && !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        /* The ordering probe can stop at the first move that raises alpha.
+           Retain the ordinary window when alpha is a mate score or sentinel. */
+        Score seed_beta = alpha > -MATE + MAXPLY && alpha < MATE - MAXPLY
+                        ? alpha + 1 : beta;
         rep_n--;
-        (void)alphabeta(p, 2, alpha, beta, ply, half, NODE_PV);
+        (void)alphabeta(p, 2, alpha, seed_beta, ply, half, NODE_PV);
         ttm = pv_len[ply] ? pv[ply][0] : 0;
         pv_len[ply] = 0;
         if (stop_now) return best;
