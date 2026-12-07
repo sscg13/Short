@@ -756,6 +756,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     u16 m, ttm = 0, bestmove = 0;
     Score best = -INF, original_alpha = alpha;
     i16 us, legal = 0, in_check, move_count = 0, upcoming = 0, root_index = 0;
+    i16 threat_from = -1;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
     TTData tt;
 
@@ -939,6 +940,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     rep_n--;
                     return sc;
                 }
+                /* A real null search can name the capture that refuted
+                   passing. Remember its target after restoring the board. */
+                if (node_type == NODE_CUT && nd > 0 && !stop_now && pv_len[ply + 1] &&
+                    sc > -MATE + MAXPLY && sc <= beta - 100) {
+                    u16 threat = pv[ply + 1][0];
+                    i16 victim = p->board[mto(threat)];
+                    if (mfl(threat) == 0 && TY(victim) >= 2 && TY(victim) <= 5 &&
+                        CO(victim) == (us ? 8 : 0))
+                        threat_from = (threat >> 6) & 0x3F;
+                }
             }
         }
     }
@@ -962,6 +973,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
         if (pm) mg.previous_to = (pm >> 6) & 0x3F;
+        mg.threat_from = threat_from;
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }

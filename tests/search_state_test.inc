@@ -167,6 +167,22 @@ static int search_state_selftest(void) {
         st_check(n == 4, "picker keeps all four promotions");
     }
     {
+        i16 square = 0x31;             /* b4, the rook's target on a pass */
+        u16 reply = MK(0x14, 0x04, 0, 0);
+        parse_fen(&p, "4k3/8/8/8/rN6/8/8/4K3 w - - 0 1");
+        search_clear_ordering();
+        mgen_init(&mg, 0, 0, 0, 0, 0, 0);
+        st_check(mfrom(next_move(&p, &mg)) != square,
+                 "neutral picker preserves generation order");
+        mgen_init(&mg, 0, 0, 0, 0, 0, 0);
+        mg.threat_from = sq2c(square);
+        st_check(mfrom(next_move(&p, &mg)) == square,
+                 "quiet moves of a threatened piece outrank neutral history");
+        mgen_init(&mg, 0, 0, 0, 0, reply, 0);
+        mg.threat_from = sq2c(square);
+        st_check(next_move(&p, &mg) == reply, "named quiet reply outranks threat retreat");
+    }
+    {
         TTData hit;
         u16 remembered = MK(0x30, 0x20, 0, 0);
         u16 replacement = MK(0x31, 0x21, 0, 0);

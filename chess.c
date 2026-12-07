@@ -878,6 +878,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->cm = cm;
     g->fm = fm;
     g->previous_to = -1;
+    g->threat_from = -1;
     g->defer_losing = 0;
 }
 
@@ -891,6 +892,7 @@ void mgen_init_evasions(MGen *g, i16 ply) {
     g->k0 = g->k1 = 0;
     g->cm = g->fm = 0;
     g->previous_to = -1;
+    g->threat_from = -1;
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
@@ -1068,6 +1070,13 @@ quiets:
                     if (pt == 1 && (to & 0x38) == seventh_rank && s < 96) s = 96;
                 }
                 qscore[i + 1] = s;
+            }
+            /* Try moving the piece identified by a failed null probe.
+               Keep stronger history and the two named replies ahead. */
+            if (g->threat_from >= 0) {
+                for (i = 0; i < g->n; i++)
+                    if ((g->list[i] & 0x3FU) == (u16)g->threat_from && qscore[i + 1] < 96)
+                        qscore[i + 1] = 96;
             }
             /* gen_quiets appends any legal castles after the other quiets.
                Put them near the front without testing every quiet for a flag. */
