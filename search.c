@@ -987,9 +987,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                depths. The depth-one deficit can lower the move threshold. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 to = mto(m), captured = p->board[to];
+                /* A quiet king move can hold a draw even late in the list.
+                   Give it a quiescence reply at close depth-one bounds. */
                 if (captured == EMPTY && lmp_after &&
                     (move_count >= lmp_after ||
-                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
+                     (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180)) &&
+                    !(depth == 1 && TY(pc) == 6 && beta >= -120 && beta <= 120)) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
                     if (probe <= 0) {
