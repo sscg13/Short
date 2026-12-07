@@ -607,9 +607,9 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18781,  /* 80286 */
-    60275,  /* 8088 */
-    52081,  /* 8086 */
+    18786,  /* 80286 */
+    60281,  /* 8088 */
+    52078,  /* 8086 */
     29929,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
@@ -723,8 +723,11 @@ i16 vclock_soft_hit(void) {
     return vsoft_cyc > 0 && vclock_cyc() >= vsoft_cyc;
 }
 
-i16 vclock_soft_retry_stop(void) {
-    return vsoft_cyc < vbudget_cyc && vclock_soft_hit();
+i16 vclock_soft_retry_stop(i16 second_pass) {
+    i64 target = vsoft_cyc;
+    if (target <= 0 || target >= vbudget_cyc) return 0;
+    if (second_pass) target -= target / 4;
+    return vclock_cyc() >= target;
 }
 
 /* 1 when the current move has consumed its virtual budget */
@@ -762,23 +765,29 @@ i16 vclock_selftest(void) {
         {
             const VW *w = &vw_tab[model];
             i32 unit = (nnue_enabled ? w->rn : w->rm) + rep_cost[model].fixed;
+            i64 retry_target = vsoft_cyc - vsoft_cyc / 4;
+            i32 at_retry = (i32)((retry_target + unit - 1) / unit);
             i32 at_soft = (i32)((vsoft_cyc + unit - 1) / unit);
             i32 at_hard = (i32)((vbudget_cyc + unit - 1) / unit);
+            c_qnodes = at_retry - 1;
+            if (vclock_soft_retry_stop(1)) ++failures;
+            c_qnodes = at_retry;
+            if (!vclock_soft_retry_stop(1) || vclock_soft_retry_stop(0)) ++failures;
             c_qnodes = at_soft - 1;
-            if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
+            if (vclock_soft_hit() || vclock_soft_retry_stop(0) || vclock_budget_hit()) ++failures;
             c_qnodes = at_soft;
-            if (!vclock_soft_hit() || !vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
+            if (!vclock_soft_hit() || !vclock_soft_retry_stop(0) || vclock_budget_hit()) ++failures;
             c_qnodes = at_hard - 1;
-            if (!vclock_soft_hit() || !vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
+            if (!vclock_soft_hit() || !vclock_soft_retry_stop(0) || vclock_budget_hit()) ++failures;
             c_qnodes = at_hard;
             if (!vclock_budget_hit()) ++failures;
         }
         vclock_set_limits(0, 0);
-        if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
+        if (vclock_soft_hit() || vclock_soft_retry_stop(0) || vclock_budget_hit()) ++failures;
         vclock_reset();
         vclock_set_limits(1, 1);
         c_qnodes = 100;
-        if (!vclock_soft_hit() || vclock_soft_retry_stop() || !vclock_budget_hit()) ++failures;
+        if (!vclock_soft_hit() || vclock_soft_retry_stop(0) || vclock_soft_retry_stop(1) || !vclock_budget_hit()) ++failures;
     }
     vcpu_model = VCPU_80286;
     vcpu_khz = 25000;
@@ -790,7 +799,7 @@ i16 vclock_selftest(void) {
     c_qnodes = 1000;
     spent = vclock_charge();
     if (spent <= 0 || vperiod_ms != bank - spent || vperiod_left != 39) ++failures;
-    if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
+    if (vclock_soft_hit() || vclock_soft_retry_stop(0) || vclock_budget_hit()) ++failures;
     vclock_limits_ms(&soft, &hard);
     if (soft != (vperiod_ms / 39) / 2 ||
         hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2 + (vperiod_ms / 39) / 4) ++failures;
@@ -829,7 +838,7 @@ void vclock_reset(void) { vtotal_nodes = 0; }
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) { *soft_ms = *hard_ms = 0; }
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
 i16 vclock_soft_hit(void) { return 0; }
-i16 vclock_soft_retry_stop(void) { return 0; }
+i16 vclock_soft_retry_stop(i16 second_pass) { (void)second_pass; return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }
 i32 vclock_charge(void) { return 0; }

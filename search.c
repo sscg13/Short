@@ -85,6 +85,7 @@ i16 search_tune_option(const char *name, const char *value) {
 
 volatile i16 stop_now = 0;
 clock_t deadline = 0, soft_deadline = 0; /* absolute engine_clock() ticks */
+static clock_t soft_retry_deadline;
 
 #if defined(__WATCOMC__) && !defined(TIME_TEST)
 /* 16-bit clock: compare 1.193 MHz counts so the per-node poll is one latch.
@@ -117,6 +118,8 @@ void search_set_limits(i32 soft_ms, i32 hard_ms) {
         clock_t now = engine_clock();
         deadline = now + ms_ticks(hard_ms);
         soft_deadline = soft_ms > 0 ? now + ms_ticks(soft_ms) : 0;
+        soft_retry_deadline = soft_ms > 0 && soft_ms < hard_ms
+            ? now + ms_ticks(soft_ms - soft_ms / 4) : 0;
 #if defined(__WATCOMC__) && !defined(TIME_TEST)
         if (hard_ms <= COUNT_DEADLINE_MAX_MS && timing_search_start())
             hard_deadline_counts = timing_search_counts()
@@ -125,7 +128,7 @@ void search_set_limits(i32 soft_ms, i32 hard_ms) {
             hard_deadline_counts = 0;
 #endif
     } else {
-        deadline = soft_deadline = 0;
+        deadline = soft_deadline = soft_retry_deadline = 0;
 #if defined(__WATCOMC__) && !defined(TIME_TEST)
         hard_deadline_counts = 0;
 #endif
@@ -1304,6 +1307,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
         u16 bm = 0;
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
+        i16 stable_first_high = 0;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
@@ -1331,15 +1335,21 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
                    through another completed fail-high of the same move. */
-                /* A late first pass that confirms the same move for a
-                   third depth can leave the remaining time in the bank. */
-                if (banked && d >= 6 && delta == ASP_DELTA && bm == bestm &&
-                    bestm == prior_bestm && root_m[0] == bestm &&
-                    bsc < MATE - MAXPLY &&
-                    (vtime_mode ? vclock_soft_retry_stop() :
-                     (soft_deadline > 0 && soft_deadline < deadline && search_clock() >= soft_deadline))) {
-                    dbgf("clock: stable fail-high at depth %d\n", d);
-                    goto finish_search;
+                /* Save time on either of the first two fail-highs if
+                   every pass has confirmed the same established move. */
+                if (banked && d >= 6 &&
+                    (delta == ASP_DELTA || (stable_first_high && delta == 2 * ASP_DELTA)) &&
+                    bm == bestm && bestm == prior_bestm && root_m[0] == bestm &&
+                    bsc < MATE - MAXPLY) {
+                    i16 second_pass = delta != ASP_DELTA;
+                    clock_t target = second_pass ? soft_retry_deadline : soft_deadline;
+                    if (vtime_mode ? vclock_soft_retry_stop(second_pass) :
+                        (target > 0 && target < deadline && search_clock() >= target)) {
+                        dbgf("clock: stable fail-high at depth %d, pass %d\n",
+                             d, delta == ASP_DELTA ? 1 : 2);
+                        goto finish_search;
+                    }
+                    stable_first_high = 1;
                 }
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
