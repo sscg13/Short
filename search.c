@@ -1332,8 +1332,16 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                    through another completed fail-high of the same move. */
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
-                asp_hi += delta;
-                if (asp_hi > INF) asp_hi = INF;
+                /* With a proven challenger at the soft limit, give the
+                   retry room to finish within the remaining hard budget. */
+                if (banked && fail_high_move &&
+                    (vtime_mode ? vclock_soft_hit() :
+                     (soft_deadline > 0 && search_clock() >= soft_deadline))) {
+                    asp_hi = INF;
+                } else {
+                    asp_hi += delta;
+                    if (asp_hi > INF) asp_hi = INF;
+                }
             }
             if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
             else delta *= 2;
