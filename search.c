@@ -789,6 +789,37 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
    parent's child expectation. Cut and all currently share every pruning gate. */
 typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 
+static i16 singular_extension_active;
+static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 half,
+                      NodeType node_type);
+
+/* Search each legal alternative at reduced depth. The current position
+   stays on the repetition path and only its children access the TT. */
+static i16 singular_fail_low(Pos *p, u16 excluded, Score target, i16 depth,
+                             i16 ply, i16 half) {
+    u16 *moves = movebuf[ply];
+    i16 side = p->side, count = gen_moves(p, moves), i;
+    for (i = 0; i < count; i++) {
+        u16 m = moves[i];
+        if (m != excluded) {
+            Undo u;
+            i16 from = mfrom(m), pc = p->board[from];
+            Score score = -INF;
+            do_make_mover(p, m, from, pc, &u);
+            if (!is_attacked(p, p->ks[side], side ^ 1)) {
+                i16 child_half = TY(pc) == 1 || u.cap != EMPTY ? 0 : half + 1;
+                path_move[ply] = m;
+                path_pc[ply] = pc;
+                score = -alphabeta(p, depth - 1, -target, 1 - target,
+                                   ply + 1, child_half, NODE_CUT);
+            }
+            undo_move(p, m, &u);
+            if (stop_now || score >= target) return 0;
+        }
+    }
+    return 1;
+}
+
 /* At ply zero, callers supply root_m/root_score and use NODE_PV. Root moves
    retain the previous pass's order; descendants use the staged move picker.
    The root is always a PV node (all 4 call sites pass NODE_PV), so node_type
@@ -797,7 +828,7 @@ typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 half,
                       NodeType node_type) {
     MGen mg;
-    u16 m, ttm = 0, bestmove = 0;
+    u16 m, ttm = 0, bestmove = 0, singular_move = 0;
     Score best = -INF, original_alpha = alpha;
     i16 us, legal = 0, in_check, move_count = 0, upcoming = 0, root_index = 0;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
@@ -987,6 +1018,19 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
+    /* Verify the TT move against the other legal moves before adding one
+       ply. A line may receive this extension at most once. */
+    if (node_type == NODE_PV && ply && ply < 7 && depth >= 6 && !in_check &&
+        !singular_extension_active && ttm && tt.depth >= depth - 2 &&
+        (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
+        tt.score > alpha && tt.score > -MATE + MAXPLY && tt.score < MATE - MAXPLY &&
+        !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        Score target = tt.score - 36 - 2 * depth;
+        if (singular_fail_low(p, ttm, target, depth / 2, ply, half))
+            singular_move = ttm;
+        if (stop_now) { rep_n--; return best; }
+    }
+
     /* Find a first move before the deeper PV search when the TT has no hint.
        The shallow search enters this ply itself, so temporarily pop its path. */
     if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
@@ -1109,8 +1153,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     /* First move: keep PV, or alternate cut/all. */
                     first = 0;
-                    score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half,
-                                      node_type == NODE_PV ? NODE_PV : child_type);
+                    if (m == singular_move) {
+                        singular_extension_active = 1;
+                        score = -alphabeta(p, depth, -beta, -alpha, ply + 1, child_half, NODE_PV);
+                        singular_extension_active = 0;
+                    } else {
+                        score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half,
+                                           node_type == NODE_PV ? NODE_PV : child_type);
+                    }
                 } else {
                     /* PVS: zero-window search; re-search full window only if it beats alpha.
                        score < beta avoids a wasted re-search on an already-proven cutoff.
