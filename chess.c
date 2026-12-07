@@ -267,6 +267,26 @@ static void cast_mask_build(void) {
     cast_mask[0x77] = (u8)~4;    /* h8: black kingside  */
 }
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_SIG_COPY)
+/* Copy the four signature words directly between far addresses. The
+   engine keeps the direction flag clear for the assembly move generators. */
+static void copy_position_sig(Sig *destination, const Sig *source);
+#pragma aux copy_position_sig = \
+    "push ds" \
+    "mov es,di" \
+    "mov di,ax" \
+    "mov ds,dx" \
+    "movsw" \
+    "movsw" \
+    "movsw" \
+    "movsw" \
+    "pop ds" \
+    parm [ax di] [si dx] modify exact [si di es]
+#else
+#define copy_position_sig(destination, source) (*(destination) = *(source))
+#endif
+
 void do_make(Pos *p, u16 m, Undo *u) {
     i16 from = mfrom(m);
     do_make_mover(p, m, from, p->board[from], u);
@@ -284,7 +304,7 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     u->cap = p->board[to];
     u->castle = castle;
     u->ep = p->ep;
-    u->sig = p->sig;
+    copy_position_sig(&u->sig, &p->sig);
 #ifdef UNDO_HAS_SQUARES
     u->from = from;
     u->to = to;
@@ -360,7 +380,7 @@ void undo_move(Pos *p, u16 m, Undo *u) {
 
     p->side ^= 1;
 
-    p->sig = u->sig;
+    copy_position_sig(&p->sig, &u->sig);
 
     if (flags && flags <= MOVE_PROMOTION_Q) piece = p->side == 0 ? WP : BP;
     p->board[from] = piece;
