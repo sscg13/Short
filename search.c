@@ -1324,8 +1324,16 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
                 fail_high_move = 0;
-                asp_lo -= delta;
-                if (asp_lo < -INF) asp_lo = -INF;
+                /* Use a late fail-low score to skip bounds it already missed.
+                   Keep the upper bound and the original hard deadline. */
+                if (banked && d >= 5 && bsc < asp_lo &&
+                    (vtime_mode ? vclock_soft_hit() :
+                     (soft_deadline > 0 && search_clock() >= soft_deadline))) {
+                    asp_lo = bsc < -INF + delta ? -INF : bsc - delta;
+                } else {
+                    asp_lo -= delta;
+                    if (asp_lo < -INF) asp_lo = -INF;
+                }
             } else {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
