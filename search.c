@@ -1481,7 +1481,8 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             if (bsc > asp_lo && bsc < asp_hi) break;
             if (bsc <= asp_lo) {
                 fail_high_move = 0;
-                asp_lo -= delta;
+                /* A mate score is outside the ordinary widening steps. */
+                asp_lo = banked && bsc <= -MATE + MAXPLY ? -INF : asp_lo - delta;
                 if (asp_lo < -INF) asp_lo = -INF;
             } else {
                 /* A new fail-high beats the previous move if that move was
@@ -1499,7 +1500,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 }
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
-                asp_hi += delta;
+                asp_hi = banked && bsc >= MATE - MAXPLY ? INF : asp_hi + delta;
                 if (asp_hi > INF) asp_hi = INF;
             }
             if (delta > 4096) { asp_lo = -INF; asp_hi = INF; }
