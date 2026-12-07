@@ -43,14 +43,16 @@ u32 timing_nps(u32 nodes, clock_t elapsed) {
 
 static u8 timer_ok;                    /* 0 = use clock() */
 
-static u16 pit0_latch(void) {
-    u16 v;
-
-    outp(PIT_CMD, 0x00);               /* counter latch command, channel 0 */
-    v = (u16)inp(PIT_CH0);             /* LSB */
-    v |= (u16)((u16)inp(PIT_CH0) << 8);/* MSB */
-    return v;
-}
+/* Latch channel 0, then read its low and high bytes into AX. */
+static u16 pit0_latch(void);
+#pragma aux pit0_latch = \
+    "xor al,al" \
+    "out 43h,al" \
+    "in al,40h" \
+    "mov ah,al" \
+    "in al,40h" \
+    "xchg al,ah" \
+    value [ax] modify exact [ax]
 
 u32 timing_bios_ticks(void) {
     union REGS in, out;
