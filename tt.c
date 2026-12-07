@@ -203,16 +203,24 @@ void tt_store_eval(Pos *p, u16 slot, Score eval) {
 }
 
 /* Preserve depth for the same position and for recent collisions. Age a
-   prior-turn collision by two plies, up to four for older entries. */
+   prior-turn collision by two plies, up to four for older entries. A new
+   exact result can replace a compatible same-position upper bound one
+   ply deeper. */
 void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid) {
     TTEnt *e = TT_ENTRY(slot);
 
+    i16 old_depth = TT_DEPTH(e->info);
+
     PCOUNT(c_tt_store);
 
-    if (depth < TT_DEPTH(e->info)) {
+    if (depth < old_depth &&
+        !(flag == TT_EXACT && depth + 1 == old_depth &&
+          TT_FLAG(e->info) == TT_UPPER && score <= e->score &&
+          !TT_MATE_SCORE(score) && !TT_MATE_SCORE(e->score) &&
+          e->key == p->sig)) {
         u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
-        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
+        if (!age || depth + (age == 2 ? 2 : 4) < old_depth ||
             e->key == p->sig)
             return;
     }
