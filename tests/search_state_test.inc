@@ -191,6 +191,39 @@ static int search_state_selftest(void) {
         tt_store(&original, 0, 6, 30, TT_LOWER, 0, 0, 0);
         st_check(tt_probe(&original, 0, &hit) && hit.depth == 6 && !hit.eval_valid,
                  "TT ages a stale collision and discards its static eval");
+        {
+            static const struct {
+                i16 old_flag, new_flag, age, depth, same_key, replace;
+                const char *name;
+            } cases[] = {
+                { TT_UPPER, TT_EXACT, 1, 5, 0, 1, "TT exact replaces an aged upper within three plies" },
+                { TT_UPPER, TT_LOWER, 2, 3, 0, 1, "TT cutoff replaces an older upper within five plies" },
+                { TT_UPPER, TT_LOWER, 1, 4, 0, 0, "TT ages an upper by only one additional ply" },
+                { TT_UPPER, TT_UPPER, 1, 5, 0, 0, "TT upper keeps the ordinary collision allowance" },
+                { TT_LOWER, TT_EXACT, 1, 5, 0, 0, "TT protects an aged lower at the extra boundary" },
+                { TT_EXACT, TT_LOWER, 1, 5, 0, 0, "TT protects an aged exact result at the extra boundary" },
+                { TT_UPPER, TT_EXACT, 0, 5, 0, 0, "TT protects a current-generation upper" },
+                { TT_UPPER, TT_EXACT, 1, 5, 1, 0, "TT depth protection applies to the same position" }
+            };
+            i16 j;
+            for (j = 0; j < (i16)(sizeof cases / sizeof cases[0]); ++j) {
+                i16 age;
+                tt_clear();
+                tt_store(&p, remembered, 8, 70, cases[j].old_flag, 0, 42, 1);
+                for (age = 0; age < cases[j].age; ++age) tt_new_search();
+                tt_store(cases[j].same_key ? &p : &original, replacement,
+                         cases[j].depth, 20, cases[j].new_flag, 0, 0, 0);
+                if (cases[j].replace)
+                    st_check(tt_probe(&original, 0, &hit) && hit.depth == cases[j].depth &&
+                             hit.flag == cases[j].new_flag && hit.move == replacement &&
+                             hit.score == 20 && !hit.eval_valid, cases[j].name);
+                else
+                    st_check(tt_probe(&p, 0, &hit) && hit.depth == 8 &&
+                             hit.flag == cases[j].old_flag && hit.move == remembered &&
+                             hit.score == 70 && hit.eval_valid && hit.eval == 42, cases[j].name);
+            }
+        }
+
         tt_clear();
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
         tt_store(&p, replacement, 8, 20, TT_UPPER, 0, 0, 0);

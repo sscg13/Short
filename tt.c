@@ -208,11 +208,21 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid) {
     TTEnt *e = TT_ENTRY(slot);
 
-    PCOUNT(c_tt_store);
+    i16 old_depth;
 
-    if (depth < TT_DEPTH(e->info)) {
+    PCOUNT(c_tt_store);
+    old_depth = TT_DEPTH(e->info);
+
+    if (depth < old_depth) {
         u8 age = (u8)(tt_generation - (e->stamp & TT_GENERATION_MASK));
-        if (!age || depth + (age == 2 ? 2 : 4) < TT_DEPTH(e->info) ||
+        i16 aged_depth;
+        if (!age) return;
+        aged_depth = depth + (age == 2 ? 2 : 4);
+        /* Give an exact score or a cutoff one extra ply when replacing a
+           stale fail-low. The same-key depth rule still applies. */
+        if ((aged_depth < old_depth &&
+             (aged_depth + 1 != old_depth || TT_FLAG(e->info) != TT_UPPER ||
+              (flag != TT_EXACT && flag != TT_LOWER))) ||
             e->key == p->sig)
             return;
     }
