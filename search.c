@@ -351,21 +351,33 @@ static i8 reply_history_update(i8 previous, i8 delta, i8 weight) {
 }
 #endif
 
-/* Larger updates displace more of the earlier quiet-history evidence. */
-static void qhist_update(i16 side, i16 pc, u16 m, i16 delta, i16 previous_to) {
+/* The history update clamps depth squared to QH_MAX. The table covers
+   depths before saturation at 23 with the default history range. */
+#if QH_MAX == 512
+static const i16 qhist_depth_weight[23] = {
+    0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121,
+    144, 169, 196, 225, 256, 289, 324, 361, 400, 441, 484
+};
+#define QH_DEPTH_WEIGHT(d) ((d) < 23 ? qhist_depth_weight[d] : QH_MAX)
+#else
+#define QH_DEPTH_WEIGHT(d) ((d) * (d) < QH_MAX ? (d) * (d) : QH_MAX)
+#endif
+
+/* A negative depth penalizes a failed quiet. Scale the magnitude once
+   for each history, then apply the same sign to both updates. */
+static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth, i16 previous_to) {
     i16 to = (m >> 6) & 0x3F;
     i16 *h = &qhist[side][TY(pc) - 1][to];
-    i16 v = *h, weight;
-    if (delta >  QH_MAX) delta =  QH_MAX;
-    if (delta < -QH_MAX) delta = -QH_MAX;
-    weight = delta < 0 ? (i16)-delta : delta;
+    i16 v = *h;
+    i16 depth = signed_depth < 0 ? -signed_depth : signed_depth;
+    i16 weight = QH_DEPTH_WEIGHT(depth);
+    i16 delta = signed_depth < 0 ? -weight : weight;
     *h = (i16)(v + delta - qhist_decay(v, weight));
     if (previous_to >= 0) {
         i8 *reply = &reply_history[side][previous_to][to];
-        delta /= REPLY_HIST_SCALE;
-        if (delta >  REPLY_HIST_MAX) delta =  REPLY_HIST_MAX;
-        if (delta < -REPLY_HIST_MAX) delta = -REPLY_HIST_MAX;
-        weight = delta < 0 ? (i16)-delta : delta;
+        weight = (i16)((u16)weight / REPLY_HIST_SCALE);
+        if (weight > REPLY_HIST_MAX) weight = REPLY_HIST_MAX;
+        delta = signed_depth < 0 ? -weight : weight;
         *reply = reply_history_update(*reply, (i8)delta, (i8)weight);
     }
 }
@@ -1153,7 +1165,6 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        target) that caused the cutoff gets a depth^2 bonus; the deeper
                        the cutoff, the more reliable the move, so it dominates. */
                     if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
-                        i16 dd = depth * depth;
                         /* A prior TT cutoff already orders this move when the
                            position recurs. Keep two other refutations for this ply. */
                         if (m != killers[ply][0] &&
@@ -1165,7 +1176,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, dd, mg.previous_to);
+                        qhist_update(us, pc, m, depth, mg.previous_to);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -1179,7 +1190,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
-                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth),
+                        qhist_update(us, pc, m, -history_depth,
                                      mg.previous_to);
                 }
             } else {
