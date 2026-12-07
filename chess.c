@@ -769,9 +769,9 @@ i16 gen_moves(Pos *p, u16 *list) {
 
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
-/* Index the victim value and promotion bonus by move flag and victim type.
+/* Index the victim value and promotion bonus by move flag and victim piece code.
    The en passant row prices every destination as a pawn capture. */
-static i16 mvv_value[16 * 8];
+static i16 mvv_value[16 * 16];
 u8 king_line[256];
 i8 king_ray_stride[256];
 
@@ -779,9 +779,9 @@ static void mvv_build(void) {
     i16 flag, victim;
     for (flag = 0; flag < 16; flag++) {
         i16 bonus = ispromo((u16)flag << 12) ? PROMO_BONUS : 0;
-        for (victim = 0; victim < 8; victim++)
-            mvv_value[flag * 8 + victim] =
-                mval[flag == MF_EP ? 1 : victim] * 16 + bonus;
+        for (victim = 0; victim < 16; victim++)
+            mvv_value[flag * 16 + victim] =
+                mval[flag == MF_EP ? 1 : TY(victim)] * 16 + bonus;
     }
 }
 
@@ -818,10 +818,10 @@ static void king_line_build(void) {
     }
 }
 
-/* Move flag bits 12..15 select the row of eight victim values. The attacker
-   type breaks ties in favor of the least valuable attacker. */
+/* The high byte's upper nibble selects a row of victim piece codes.
+   The attacker type breaks ties in favor of the least valuable attacker. */
 #define MVV_LVA(p, mv) \
-    (mvv_value[(((u16)(mv) >> 9) & 0x78) | TY((p)->board[mto(mv)])] \
+    (mvv_value[(((u16)(mv) >> 8) & 0xF0U) | (p)->board[mto(mv)]] \
      - TY((p)->board[mfrom(mv)]))
 
 /* killer sanity: the move must be a genuine quiet pseudo-legal move of the
