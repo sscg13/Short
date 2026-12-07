@@ -575,6 +575,16 @@ static i16 king_ray_attacked(Pos *p, i16 king, i16 stride, i16 by) {
 #endif
 }
 
+/* Look from the pawn's destination. This quiet move has no victim
+   to remove from either diagonal. */
+static i16 pawn_attacks_queen(const Pos *p, i16 to, i16 side) {
+    i16 left = to + (side ? -17 : 15);
+    i16 right = left + 2;
+    i16 queen = side ? WQ : BQ;
+    return (!(left & 0x88) && p->board[left] == queen) ||
+           (!(right & 0x88) && p->board[right] == queen);
+}
+
 /* Both kings enter this probe out of check.
    Return -1 for illegal, 0 for a legal non-check, or 1 for check. */
 static i16 pruning_probe(Pos *p, u16 m, i16 pc, i16 captured) {
@@ -1136,11 +1146,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                      (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
-                    if (probe <= 0) {
-                        if (probe == 0) {
-                            move_count++;
-                            PCOUNT(c_lmp);
-                        }
+                    if (probe < 0) continue;
+                    /* At the frontier, an attack on the queen can force a
+                       reply even when the pawn move gives no check. */
+                    if (probe == 0 &&
+                        !(depth == 1 && TY(pc) == 1 && pawn_attacks_queen(p, to, us))) {
+                        move_count++;
+                        PCOUNT(c_lmp);
                         continue;
                     }
                     legal_move = 1;
