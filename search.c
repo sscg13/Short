@@ -1015,6 +1015,11 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
+        /* A large static deficit at an expected all node narrows the
+           depth-three quiet tail while retaining legal checks. */
+        if (depth == 3 && lmp_after > 12 && node_type == NODE_ALL &&
+            tt.eval <= alpha - 180)
+            lmp_after = 12;
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
