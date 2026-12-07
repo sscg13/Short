@@ -1090,9 +1090,15 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         /* A quiet reply that cut off this context before
-                           gets one ply back if it still arrives late. */
-                        if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
-                            R = (R > 1) ? (i16)(R - 1) : 0;
+                           gets one ply back if it still arrives late. Give
+                           alternatives the same allowance when a recent TT
+                           cutoff move did not cut off at this depth. */
+                        if (R && (node_type == NODE_PV || m == mg.cm || m == mg.fm ||
+                                  (node_type == NODE_CUT && move_count <= 10 &&
+                                   !in_check && ttm && tt.depth >= depth - 2 &&
+                                   tt.depth < depth && tt.score >= beta &&
+                                   (tt.flag == TT_LOWER || tt.flag == TT_EXACT))))
+                            R--;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
