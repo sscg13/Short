@@ -973,6 +973,14 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 Score sc;
                 i16 saved_floor = rep_floor, saved_game = rep_game;
                 i16 saved_ep;
+                /* A shallower cutoff bound and the static score independently
+                   support a shorter null reply at an expected cut node. */
+                if (node_type == NODE_CUT && nd > 0 && ttm &&
+                    eval >= beta + 180 && tt.depth >= depth - 2 &&
+                    (tt.flag == TT_LOWER || tt.flag == TT_EXACT) &&
+                    tt.score >= beta + 120 && tt.score < MATE - MAXPLY &&
+                    rep_prev_path[rep_n - 1] == -1)
+                    --nd;
                 rep_floor = rep_n; rep_game = 0;
                 path_move[ply] = 0;             /* the null move has no counter slot */
                 saved_ep = nm_make(p);
