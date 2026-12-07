@@ -450,7 +450,8 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    d = node depth, m = legal moves already searched at this node. The minimum
    reduced child depth of 1 prevents reductions at node depths 1 and 2. LMR_MOVES 4
    protects the TT move and both killers (typically the first 1-3 searched);
-   quiet-only (captures/promos/EP/castle keep full depth). PV nodes are reduced
+   The table is for quiets. Deferred losing captures may use one ply of LMR.
+   PV nodes are reduced
    too, one ply less than the table's cut-node value (a slot worth only 1 ply is
    not reduced at all); the root is exempt, because any root move can become the
    best move and a reduced scout that fails low there is never re-verified. */
@@ -1129,16 +1130,25 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        alpha is re-searched at full depth. */
                     i16 new_depth = depth - 1;
                     /* At depths 1-2, the depth-1 floor rules out a reduced probe. */
-                    if (move_count >= LMR_MOVES && ply != 0 && depth > 2 &&
-                        flags == 0 && u.cap == EMPTY) {
-                        i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
-                                       [move_count < LMR_TM ? move_count : LMR_TM - 1];
-                        /* A quiet reply that cut off this context before
-                           gets one ply back if it still arrives late. */
-                        if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
-                            R = (R > 1) ? (i16)(R - 1) : 0;
-                        new_depth = depth - 1 - R;
-                        if (new_depth < 1) new_depth = 1;
+                    if (move_count >= LMR_MOVES && ply != 0 && depth > 2 && flags == 0) {
+                        if (u.cap == EMPTY) {
+                            i16 R = lmr_tab[depth < LMR_TD ? depth : LMR_TD - 1]
+                                           [move_count < LMR_TM ? move_count : LMR_TM - 1];
+                            /* A quiet reply that cut off this context before
+                               gets one ply back if it still arrives late. */
+                            if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
+                                R = (R > 1) ? (i16)(R - 1) : 0;
+                            new_depth = depth - 1 - R;
+                            if (new_depth < 1) new_depth = 1;
+                        } else if (depth >= 5 && mg.stage == MG_LATE_CAPS &&
+                                   beta > -MATE + MAXPLY && beta < MATE - MAXPLY) {
+                            /* The picker already found this capture loses its
+                               exchange and deferred it behind the killers. */
+                            i16 king = p->ks[us ^ 1];
+                            if (!MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king) ||
+                                !is_attacked(p, king, us))
+                                --new_depth;
+                        }
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);

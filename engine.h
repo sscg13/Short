@@ -96,6 +96,13 @@ typedef struct {
 /* Save the parent signature once; undo must not repeat the far-key walk. */
 typedef struct { i16 cap, castle, ep; Sig sig; } Undo;
 
+#define MG_TT      0   /* transposition-table move */
+#define MG_CAPS    1   /* captures/promotions, MVV-LVA selection */
+#define MG_KILLERS 2   /* two quiet killers */
+#define MG_LATE_CAPS 3 /* SEE-losing captures deferred behind killers */
+#define MG_QUIETS  4   /* remaining quiets (as generated) */
+#define MG_DONE    5
+
 /* staged move generator state (see chess.c). One per active search node. */
 typedef struct {
     u16 *list;        /* active move list (movebuf[ply]) */

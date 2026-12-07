@@ -806,13 +806,6 @@ i16 gen_moves(Pos *p, u16 *list) {
 /* staged move generator                                              */
 /* ------------------------------------------------------------------ */
 
-#define MG_TT      0   /* transposition-table move */
-#define MG_CAPS    1   /* captures/promotions, MVV-LVA selection */
-#define MG_KILLERS 2   /* two quiet killers */
-#define MG_LATE_CAPS 3 /* SEE-losing captures deferred behind killers */
-#define MG_QUIETS  4   /* remaining quiets (as generated) */
-#define MG_DONE    5
-
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
 /* Index the victim value and promotion bonus by move flag and victim piece code.
