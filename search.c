@@ -1015,6 +1015,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
         i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
+        i16 lmr_deficit = node_type == NODE_ALL && !in_check && depth >= 4 && depth <= 6 &&
+                          alpha > -MATE + MAXPLY && beta < MATE - MAXPLY &&
+                          tt.eval <= alpha - 180;
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
@@ -1137,6 +1140,13 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                            gets one ply back if it still arrives late. */
                         if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
                             R = (R > 1) ? (i16)(R - 1) : 0;
+                        /* Extend the shallow late-move policy into the next
+                           depths with a reduced probe that still sees quiet
+                           replies. Keep known replies and possible checks. */
+                        else if (lmr_deficit && move_count >= 8 && R > 0 && R < depth - 2 &&
+                                 m != ttm && m != mg.k0 && m != mg.k1 &&
+                                 !MAY_GIVE_CHECK(from, CHECK_TO(m), pc, p->ks[us ^ 1]))
+                            R++;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
                     }
