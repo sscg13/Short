@@ -173,20 +173,21 @@ static i32 opening_soft_limit(const Pos *p, i32 soft_ms, i32 hard_ms) {
     return black < 2 ? soft_ms : soft_ms - soft_ms / 8;
 }
 
-static void xb_go(void) {
+static u16 first_legal_move(Pos *p) {
     u16 *list = movebuf[28];
-    i16 n = gen_moves(&gpos, list);
-    i16 i, legal = 0;
-    u16 m = 0, first = 0;
+    i16 n = gen_moves(p, list), i;
+    for (i = 0; i < n; i++)
+        if (legal_move(p, list[i])) return list[i];
+    return 0;
+}
+
+static void xb_go(void) {
+    u16 m, first;
     char b[8];
     if (game_over) return;
     force_mode = 0;
-    for (i = 0; i < n; i++) {
-        if (!legal_move(&gpos, list[i])) continue;
-        legal = 1;
-        if (!first) first = list[i];
-    }
-    if (!legal) {
+    first = first_legal_move(&gpos);
+    if (!first) {
         if (is_attacked(&gpos, gpos.ks[gpos.side], gpos.side ^ 1))
             xb_outf("%s {checkmate}", gpos.side == 0 ? "0-1" : "1-0");
         else
@@ -276,14 +277,6 @@ static char *next_tok(char **s) {
     while (**s && **s != ' ') (*s)++;
     if (**s) { **s = 0; (*s)++; }
     return t;
-}
-
-static u16 first_legal_move(Pos *p) {
-    u16 *list = movebuf[28];
-    i16 n = gen_moves(p, list), i;
-    for (i = 0; i < n; i++)
-        if (legal_move(p, list[i])) return list[i];
-    return 0;
 }
 
 /* `uci` handshake: the same options the CECP feature block advertises, in the
