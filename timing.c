@@ -37,6 +37,7 @@ u32 timing_nps(u32 nodes, clock_t elapsed) {
 
 #include <dos.h>
 #include <conio.h>
+#include <i86.h>
 
 #define PIT_CMD 0x43
 #define PIT_CH0 0x40
@@ -129,32 +130,55 @@ u32 timing_counts(void) {
     return ((t & 0xFFFFUL) << 16) | phase;
 }
 
-/* Fast search clock: each call is one channel-0 latch, extended in
-   software. The caller anchors once per move and must poll at least once per
-   counter period (65536 counts = 54.9 ms); a missed period only makes the
-   clock lag, which can delay a stop but never advance it. */
+#define BIOS_TICKS_PER_DAY   0x1800B0UL
+#define SEARCH_MAX_TICKS     0x8000UL  /* about 30 minutes, above the hard limit */
+
+/* Read the two words without consuming the BIOS midnight flag.
+   A carry or midnight reset during the read changes the high word. */
+static u32 bios_data_ticks(void) {
+    const volatile u16 __far *counter = MK_FP(0x40, 0x6c);
+    u16 high, low;
+    do {
+        high = counter[1];
+        low = counter[0];
+    } while (counter[1] != high);
+    return ((u32)high << 16) | low;
+}
+
+/* Extend the latched PIT phase between polls. A BIOS tick sampled before
+   the latch gives a lower bound on how many full periods have passed. */
 static u32 search_count;               /* extended 1.193 MHz count */
+static u32 search_start_tick;
 static u16 search_raw;                 /* last raw counter sample */
 
 i16 timing_search_start(void) {
     u16 phase;
     u32 t;
-
     if (!timer_ok) return 0;
     t = tick_and_phase(&phase);
+    search_start_tick = t;
     search_count = ((t & 0xFFFFUL) << 16) | phase;
     search_raw = (u16)(0u - phase);
     return 1;
 }
 
 u32 timing_search_counts(void) {
-    u16 raw, d;
-
+    u32 tick;
+    u16 raw;
     if (!timer_ok) return search_count;
+
+    tick = bios_data_ticks();
     raw = pit0_latch();
-    d = (u16)(search_raw - raw);
+    search_count += (u16)(search_raw - raw);
     search_raw = raw;
-    search_count += d;
+
+    if (tick < search_start_tick && tick < SEARCH_MAX_TICKS &&
+        search_start_tick >= BIOS_TICKS_PER_DAY - SEARCH_MAX_TICKS)
+        tick += BIOS_TICKS_PER_DAY;
+    if (tick - search_start_tick < SEARCH_MAX_TICKS) {
+        i16 missed = (i16)((u16)tick - (u16)(search_count >> 16));
+        if (missed > 0) search_count += (u32)(u16)missed << 16;
+    }
     return search_count;
 }
 
