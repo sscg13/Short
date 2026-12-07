@@ -196,12 +196,15 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    (8086), 1,382 -> 907 (80186), i.e. the measured total change divided by the
    call count. rn/rm are untouched: they are the per-node residual, and the
    part of the plan cost they carry is unchanged in kind. */
+/* Saving the decoded undo squares changes board make/undo costs by
+   -2/-45/-56/-8
+   on 80286/8088/8086/80186. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,   5343, 135646,    950,    520,   2662,   4504,   1872,   2451,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  11581, 465065,   3123,   1897,   8696,  15476,   4481,   5486,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,   9472, 413168,   2734,   1636,   7999,  12971,   3417,   4545,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,   6958, 215267,   1507,    907,   4669,   6999,   2774,   3347,   1181,   1228 }, /* 80186 */
+    {    656,      0,   4614,   5343, 135646,    948,    520,   2662,   4504,   1872,   2451,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,  11581, 465065,   3078,   1897,   8696,  15476,   4481,   5486,   2246,   2389 }, /* 8088 */
+    {   1693,      0,  10353,   9472, 413168,   2678,   1636,   7999,  12971,   3417,   4545,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,   6958, 215267,   1499,    907,   4669,   6999,   2774,   3347,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -616,10 +619,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18576,  /* 80286 */
-    59629,  /* 8088 */
-    51503,  /* 8086 */
-    29560,  /* 80186 */
+    18570,  /* 80286 */
+    59503,  /* 8088 */
+    51345,  /* 8086 */
+    29538,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"

@@ -94,7 +94,16 @@ typedef struct {
 } Pos;
 
 /* Save the parent signature once; undo must not repeat the far-key walk. */
-typedef struct { i16 cap, castle, ep; Sig sig; } Undo;
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__)
+#define UNDO_HAS_SQUARES
+#endif
+typedef struct {
+    i16 cap, castle, ep;
+    Sig sig;
+#ifdef UNDO_HAS_SQUARES
+    i16 from, to;      /* already decoded during make-move */
+#endif
+} Undo;
 
 /* staged move generator state (see chess.c). One per active search node. */
 typedef struct {

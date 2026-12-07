@@ -212,6 +212,10 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     u->castle = p->castle;
     u->ep = p->ep;
     u->sig = p->sig;
+#ifdef UNDO_HAS_SQUARES
+    u->from = from;
+    u->to = to;
+#endif
 
     p->board[to] = post;
     p->board[from] = EMPTY;
@@ -254,7 +258,11 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
 }
 
 void undo_move(Pos *p, u16 m, Undo *u) {
+#ifdef UNDO_HAS_SQUARES
+    i16 from = u->from, to = u->to;
+#else
     i16 from = mfrom(m), to = mto(m);
+#endif
     i16 fl = mfl(m);
     i16 piece = p->board[to];
 
