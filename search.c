@@ -174,9 +174,30 @@ static void rep_reset(void) {
     rep_n = 0; rep_floor = 0; rep_game = 1;
 }
 
+/* A bucket uses six signature bits and the game-history parity. Walk
+   each bucket newest first, and confirm the entire signature on a hit. */
+static void rep_prepare_game_buckets(void) {
+    i8 heads[128], links[MAX_G_SIGS];
+    i16 i;
+    memset(heads, -1, sizeof heads);
+    for (i = 0; i < g_sigs_n; ++i) {
+        i16 bucket = ((u8)g_sigs[i] & 126) | (i & 1);
+        i16 j = heads[bucket];
+        links[i] = (i8)j;
+        heads[bucket] = (i8)i;
+        while (j >= 0 && g_sigs[j] != g_sigs[i])
+            j = links[j];
+        rep_prev_game[i] = j;
+    }
+}
+
 /* The played history is fixed across all depths and aspiration retries. */
 static void rep_prepare_game(void) {
     i16 i, j;
+    if (g_sigs_n >= 16) {
+        rep_prepare_game_buckets();
+        return;
+    }
     for (i = 0; i < g_sigs_n; ++i) {
         rep_prev_game[i] = -1;
         for (j = i - 2; j >= 0; j -= 2)

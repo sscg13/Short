@@ -81,6 +81,22 @@ static void rt_target(const char *fen, const char *target_fen, i16 want, const c
         if (alphabeta(&p, 2, -1, 0, 1, 7, NODE_CUT) != 0 || rep_n) ++rt_fails;
     }
 }
+/* Fill both parity buckets with colliding low signature bits. An exact
+   occurrence on the opposite parity cannot become a predecessor. */
+static void rt_game_predecessors(void) {
+    i16 i, j;
+    g_sigs_n = MAX_G_SIGS;
+    for (i = 0; i < g_sigs_n; ++i) g_sigs[i] = (Sig)(i % 19) << 12;
+    rep_prepare_game();
+    for (i = 0; i < g_sigs_n; ++i) {
+        for (j = i - 2; j >= 0 && g_sigs[j] != g_sigs[i]; j -= 2) {}
+        ++rt_cases;
+        if (rep_prev_game[i] != (j < 0 ? -1 : j)) ++rt_fails;
+    }
+    g_sigs_n = 0;
+}
+
+
 /* Replay the XBoard history contract: game history includes the root, and
    each search child is appended only on entry. Exercise both side parities. */
 static void rt_search_cycle(void) {
@@ -252,6 +268,7 @@ int repetition_selftest(void) {
               "k7/8/8/8/8/8/8/5K1R b K - 8 1", 0, "castling rights");
     rt_target("4k1n1/8/8/8/8/8/8/K7 b - - 7 1",
               "4k3/8/5n2/8/8/8/8/K7 w - - 8 1", 1, "black knight");
+    rt_game_predecessors();
     rt_search_cycle();
     rt_ep_canon();
     rt_fifty_mate();
