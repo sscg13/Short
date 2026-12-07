@@ -1053,8 +1053,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                         tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY &&
                         rep_prev_path[rep_n - 1] == -1) {
                         Score raised_beta = beta + PROBCUT_MARGIN;
-                        score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
-                                           -raised_beta, 1 - raised_beta,
+                        i16 verify_depth = depth - 1 - PROBCUT_REDUCTION;
+                        /* A deeper cached bound can use a cheaper verification.
+                           Leave at least one full ply after the capture. */
+                        if (verify_depth > 1 && tt.depth > depth - PROBCUT_REDUCTION)
+                            verify_depth--;
+                        score = -alphabeta(p, verify_depth, -raised_beta, 1 - raised_beta,
                                            ply + 1, child_half, child_type);
                         if (stop_now || (score >= raised_beta && score < MATE - MAXPLY)) {
                             undo_move(p, m, &u);
