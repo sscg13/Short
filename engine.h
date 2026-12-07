@@ -468,6 +468,7 @@ i16 vclock_soft_hit(void);             /* checked only after a completed depth *
 i16 vclock_soft_retry_stop(void);      /* soft reached with a separate hard cap */
 i16 vclock_budget_hit(void);           /* hard limit; checked during search */
 i32 vclock_elapsed_ms(void);           /* current move's modeled time; does not charge the bank */
+i32 vclock_forecast_limit_ms(void);    /* hard limit when separate from soft, otherwise zero */
 i32 vclock_charge(void);                /* deduct the move's consumed time; returns consumed ms */
 #ifdef VCLOCK
 i32 vclock_est_nps(i32 nodes);          /* weighted-model NPS for the modeled CPU (bench output) */

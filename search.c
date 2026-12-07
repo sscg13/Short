@@ -1437,6 +1437,12 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
     clock_t t0 = vtime_mode ? 0 : engine_clock();
+    clock_t last_finished = 0, forecast_limit = 0;
+    if (banked && !node_limit) {
+        if (vtime_mode) forecast_limit = (clock_t)vclock_forecast_limit_ms();
+        else if (soft_deadline > 0 && soft_deadline < deadline)
+            forecast_limit = deadline;
+    }
 #ifdef TIME_TEST
     time_test_depth = 0;
 #endif
@@ -1460,6 +1466,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
         u16 bm = 0;
         u16 previous_move = bestm;
         u16 fail_high_move = 0;
+        clock_t finished = 0;
         i16 delta = ASP_DELTA;
         if (vtime_mode) {
             if (vclock_budget_hit()) break;
@@ -1557,19 +1564,28 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             printf("\n");
             fflush(stdout);
         }
+        if (forecast_limit && d >= 4 && d < maxdepth)
+            finished = vtime_mode ? (clock_t)vclock_elapsed_ms() : search_clock();
         /* At the soft deadline, a new best move can earn one more depth.
-           With a time bank, a stable best move can use the same allowance
-           if most of the final aspiration pass went to alternatives. */
+           A stable move can also earn it if alternatives took most of
+           the last pass, or four times this iteration's cost still fits. */
         if (vtime_mode ? vclock_soft_hit() :
             (soft_deadline > 0 && search_clock() >= soft_deadline)) {
             if (!extra_depth_available || !previous_move || !bm)
                 break;
-            if (bm == previous_move &&
-                !(banked && d >= 5 && root_best_effort > 0 &&
-                  root_best_effort <= (nodes_search - root_attempt_start) / 3))
-                break;
+            if (bm == previous_move) {
+                i16 alternatives_took_most = root_best_effort > 0 &&
+                    root_best_effort <= (nodes_search - root_attempt_start) / 3;
+                i16 next_depth_fits = last_finished > 0 && finished > last_finished &&
+                    finished < forecast_limit &&
+                    finished - last_finished <= (forecast_limit - finished) / 4 &&
+                    bsc > -MATE + MAXPLY && bsc < MATE - MAXPLY;
+                if (!(banked && d >= 5 && (alternatives_took_most || next_depth_fits)))
+                    break;
+            }
             extra_depth_available = 0;
         }
+        last_finished = finished;
     }
 finish_search:
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
