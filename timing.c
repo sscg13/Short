@@ -40,6 +40,8 @@ u32 timing_nps(u32 nodes, clock_t elapsed) {
 
 #define PIT_CMD 0x43
 #define PIT_CH0 0x40
+#define BIOS_TICKS_PER_DAY 0x1800B0UL
+#define BIOS_MS_PER_DAY (BIOS_TICKS_PER_DAY * 2197UL / 40UL)
 
 static u8 timer_ok;                    /* 0 = use clock() */
 
@@ -52,17 +54,37 @@ static u16 pit0_latch(void) {
     return v;
 }
 
-u32 timing_bios_ticks(void) {
-    union REGS in, out;
+static u32 bios_last_tick, bios_tick_offset, bios_ms_offset;
 
-    in.h.ah = 0;                       /* ticks since midnight: CX:DX */
-    int86(0x1a, &in, &out);
-    return ((u32)out.x.cx << 16) | out.x.dx;
+/* Read the BIOS data area without clearing the midnight flag DOS uses.
+   A low-word wrap changes the high word, so retry a split sample. */
+static u32 bios_tick_of_day(void) {
+    const volatile u16 __far *ticks = MK_FP(0x40, 0x6C);
+    u16 high, low;
+    do {
+        high = ticks[1];
+        low = ticks[0];
+    } while (high != ticks[1]);
+    return ((u32)high << 16) | low;
+}
+
+static void observe_bios_tick(u32 tick) {
+    if (tick < bios_last_tick) {
+        bios_tick_offset += BIOS_TICKS_PER_DAY;
+        bios_ms_offset += BIOS_MS_PER_DAY;
+    }
+    bios_last_tick = tick;
+}
+
+u32 timing_bios_ticks(void) {
+    u32 tick = bios_tick_of_day();
+    observe_bios_tick(tick);
+    return bios_tick_offset + tick;
 }
 
 /* BIOS tick plus the phase inside the current tick. The tick is read before
    and after the first phase read: a BIOS tick that is pending when the first
-   int 1A runs (the counter wrapped just before it) would otherwise pair the
+   tick read (the counter wrapped just before it) would otherwise pair the
    old tick with the new epoch's phase. If the tick changed, or the counter
    wrapped between the two phase reads, retry. */
 static u32 tick_and_phase(u16 *phase) {
@@ -70,11 +92,12 @@ static u32 tick_and_phase(u16 *phase) {
     u32 t1, t2;
 
     for (;;) {
-        t1 = timing_bios_ticks();
+        t1 = bios_tick_of_day();
         c1 = pit0_latch();
-        t2 = timing_bios_ticks();
+        t2 = bios_tick_of_day();
         c2 = pit0_latch();
         if (t1 == t2 && (u16)(0u - c2) >= (u16)(0u - c1)) {
+            observe_bios_tick(t2);
             *phase = (u16)(0u - c2);
             return t2;
         }
@@ -112,7 +135,7 @@ clock_t engine_clock(void) {
        2197/40 reproduces that to 7.5 ppm with 32-bit arithmetic that cannot
        overflow for a day's tick count; the phase term uses the same scale per
        count (2197 / (40 * 65536)). Both terms are monotonic together. */
-    return (clock_t)((t * 2197UL) / 40UL
+    return (clock_t)(bios_ms_offset + (t * 2197UL) / 40UL
                      + (phase * 2197UL) / 2621440UL);
 }
 
@@ -124,7 +147,7 @@ u32 timing_counts(void) {
 
     if (!timer_ok) return (u32)clock() * 1193UL;
     t = tick_and_phase(&phase);
-    return ((t & 0xFFFFUL) << 16) | phase;
+    return ((u32)(u16)(t + bios_tick_offset) << 16) | phase;
 }
 
 /* Fast search clock: each call is one channel-0 latch, extended in
@@ -140,7 +163,7 @@ i16 timing_search_start(void) {
 
     if (!timer_ok) return 0;
     t = tick_and_phase(&phase);
-    search_count = ((t & 0xFFFFUL) << 16) | phase;
+    search_count = ((u32)(u16)(t + bios_tick_offset) << 16) | phase;
     search_raw = (u16)(0u - phase);
     return 1;
 }
