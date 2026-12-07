@@ -895,10 +895,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
         if (eval - depth * RFP_MARGIN >= beta) {
-            i16 differing_bits = eval ^ beta;
+            i16 differing_bits;
+            Score midpoint;
+            /* Near a draw, a pawn-only mover can have no move that
+               preserves the static advantage. Skip the null probe too. */
+            if (beta >= -64 && beta <= 64 && !has_np_material(p))
+                goto search_moves;
+            differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
-            Score midpoint = (eval & beta) + (differing_bits >> 1);
+            midpoint = (eval & beta) + (differing_bits >> 1);
             rep_n--;
             /* Round odd negative sums toward zero, as signed division does. */
             if (midpoint < 0) midpoint += differing_bits & 1;
@@ -943,6 +949,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
+search_moves:
     /* Find a first move before the deeper PV search when the TT has no hint.
        The shallow search enters this ply itself, so temporarily pop its path. */
     if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
