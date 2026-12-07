@@ -204,6 +204,26 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        tt_store(&p, remembered, 6, 110, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 6, 90, TT_LOWER, 0, 42, 1);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == 110 && hit.move == remembered &&
+                 hit.flag == TT_LOWER && hit.depth == 6 && hit.eval_valid && hit.eval == 42,
+                 "TT keeps the stronger lower bound and accepts a new static eval");
+        tt_store(&p, replacement, 6, 120, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == 120 && hit.move == replacement,
+                 "TT replaces a lower bound with a stronger one");
+        tt_new_search();
+        tt_store(&p, remembered, 6, 80, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == 80 && hit.move == remembered,
+                 "TT replaces a lower bound from an earlier generation");
+        tt_store(&original, replacement, 6, 60, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&original, 0, &hit) && hit.score == 60 && hit.move == replacement,
+                 "TT keeps equal-depth collision replacement for lower bounds");
+        tt_store(&p, remembered, 6, MATE - 7, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 6, MATE - 11, TT_LOWER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == MATE - 11 && hit.move == replacement,
+                 "TT keeps ordinary replacement for mate lower bounds");
+        tt_clear();
         p.sig = 0xC000;
         original.sig = 0xD000;
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);

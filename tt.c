@@ -218,6 +218,15 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
     }
     /* Game and benchmark root depth limits fit the 6-bit field. */
     if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score - ply : score + ply);
+    /* A tighter lower bound at this depth keeps its move. Still save any
+       fresh static evaluation supplied by this search. */
+    if (flag == TT_LOWER && e->info == TT_INFO(depth, TT_LOWER) &&
+        e->score > score && e->move && !TT_MATE_SCORE(score) &&
+        !TT_MATE_SCORE(e->score) &&
+        (e->stamp & TT_GENERATION_MASK) == tt_generation && e->key == p->sig) {
+        score = e->score;
+        move = e->move;
+    }
     /* A node that did not need eval can retain a same-position cached value.
        Never carry an eval over from a different position sharing this slot. */
     if (!eval_valid && e->key == p->sig && (e->stamp & TT_EVAL_VALID)) {
