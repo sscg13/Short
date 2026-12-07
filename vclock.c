@@ -360,11 +360,13 @@ typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
    46/494/62/84 cycles per call on the depth-4 search. */
 /* The capture victim simplification changes the comparison costs by
    -20/-52/-37/-30 cycles on 80286/8088/8086/80186. */
+/* Indexing victim values by move flag changes cycles per scored capture by -56/-269/-245/-119
+   on 80286/8088/8086/80186. */
 static const OrdCost ord_cost[4] = {
-    {  254,    95,   81,    124,    561,  296 }, /* 80286 */
-    {  847,   313,  267,    408,   1502,  974 }, /* 8088 */
-    {  750,   274,  234,    357,   1685,  853 }, /* 8086 */
-    {  404,   151,  129,    197,    879,  470 }, /* 80186 */
+    {  198,    95,   81,    124,    561,  296 }, /* 80286 */
+    {  578,   313,  267,    408,   1502,  974 }, /* 8088 */
+    {  505,   274,  234,    357,   1685,  853 }, /* 8086 */
+    {  285,   151,  129,    197,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -592,10 +594,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19836,  /* 80286 */
-    64304,  /* 8088 */
-    55703,  /* 8086 */
-    31740,  /* 80186 */
+    19714,  /* 80286 */
+    63721,  /* 8088 */
+    55174,  /* 8086 */
+    31482,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
