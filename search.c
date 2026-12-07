@@ -425,10 +425,10 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
        with the piece temporarily moved on the board;
      - mate-score windows are left alone (the SEE gate's guard), so a node that
        has already resolved to a mate score is never cut short.
-   lmp_moves[d] is the number of legal moves searched at node depth d before
-   the tail is pruned; 0 disables the gate at that depth. A pruned move still
-   counts in move_count, so the LMR table behind it sees the same move numbers
-   it would have seen anyway. */
+   lmp_moves[d] is the quota of ordinary quiets searched at depth d before
+   pruning the tail. Captures and special moves leave the quiet quota alone.
+   The depth-one static deficit still uses the total legal move count. That
+   count also includes pruned quiets for LMR. */
 #define LMP_DEPTH 3
 static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
 
@@ -970,7 +970,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         i16 first = 1;                     /* PVS: first legal move gets the full window */
         i16 prune_late = !in_check && node_type != NODE_PV &&
                          depth <= PVS_SEE_DEPTH && beta < MATE - MAXPLY;
-        i16 lmp_after = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : 0;
+        i16 quiets_left = prune_late && depth <= LMP_DEPTH ? lmp_moves[depth] : -1;
         while ((m = ply ? next_move(p, &mg) :
                     (root_index < root_n ? root_m[root_index++] : 0)) != 0) {
             Undo u;
@@ -987,8 +987,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                depths. The depth-one deficit can lower the move threshold. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 to = mto(m), captured = p->board[to];
-                if (captured == EMPTY && lmp_after &&
-                    (move_count >= lmp_after ||
+                if (captured == EMPTY && quiets_left >= 0 &&
+                    (quiets_left == 0 ||
                      (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
                     PCOUNT(c_lmp_probe);
@@ -1040,6 +1040,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 i16 history_depth = depth;
                 legal = 1;
                 move_count++;
+                if (quiets_left > 0 && flags == 0 && u.cap == EMPTY)
+                    quiets_left--;
                 /* En passant already resets the clock as a pawn move. */
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (!ply) root_move_start = nodes_search;
