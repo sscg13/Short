@@ -933,6 +933,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 path_move[ply] = 0;             /* the null move has no counter slot */
                 saved_ep = nm_make(p);
                 sc = -alphabeta(p, nd, -beta, -beta + 1, ply + 1, half + 1, child_type);
+                /* Quiescence can miss a quiet reply to the pass.
+                   Verify a narrow cutoff with one full reply ply. */
+                if (nd <= 0 && !stop_now && sc >= beta && sc < beta + 32)
+                    sc = -alphabeta(p, 1, -beta, -beta + 1, ply + 1, half + 1, child_type);
                 nm_undo(p, saved_ep);
                 rep_floor = saved_floor; rep_game = saved_game;
                 if (sc >= beta && !stop_now) {
