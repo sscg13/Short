@@ -894,22 +894,32 @@ void mgen_init_evasions(MGen *g, i16 ply) {
    at the same value, usually stops after one comparison per move; that is much
    cheaper than a full selection scan. */
 static void sort_quiets(u16 *list, i16 n) {
+#if defined(__WATCOMC__) && defined(__I86__)
+    typedef i16 __near *ScorePtr;
+#else
+    typedef i16 *ScorePtr;
+#endif
+    u16 *move_cursor = list;
+    ScorePtr score_cursor = qscore + 1;
     i16 i;
     qscore[0] = 32767;  /* Maximum i16 score stops the scan at the front. */
     for (i = 1; i < n; i++) {
-        u16 move = list[i];
-        i16 score = qscore[i + 1], j = i;
+        u16 *move_slot = ++move_cursor;
+        ScorePtr score_slot = ++score_cursor;
+        u16 move = *move_slot;
+        i16 score = *score_slot;
         for (;;) {
-            i16 previous = qscore[j];
+            i16 previous = score_slot[-1];
             /* Charge only comparisons between actual moves. */
-            if (j) PCOUNT(c_nm_qsort);
+            if (score_slot != qscore + 1) PCOUNT(c_nm_qsort);
             if (previous >= score) break;
-            qscore[j + 1] = previous;
-            list[j] = list[j - 1];
-            j--;
+            *score_slot = previous;
+            *move_slot = move_slot[-1];
+            score_slot--;
+            move_slot--;
         }
-        list[j] = move;
-        qscore[j + 1] = score;
+        *move_slot = move;
+        *score_slot = score;
     }
 }
 
