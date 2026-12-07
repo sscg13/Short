@@ -864,11 +864,27 @@ static void king_line_build(void) {
     }
 }
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_MVV_BOARD_OFFSETS)
+/* Use word offsets so Watcom can address the existing word-sized board. */
+#define MVV_RANK(base) \
+    (base), (base)+2, (base)+4, (base)+6, (base)+8, (base)+10, (base)+12, (base)+14
+static const u16 __near mvv_board_offset[64] = {
+    MVV_RANK(0), MVV_RANK(32), MVV_RANK(64), MVV_RANK(96),
+    MVV_RANK(128), MVV_RANK(160), MVV_RANK(192), MVV_RANK(224)
+};
+#undef MVV_RANK
+#define MVV_PIECE(p, compact) \
+    (*(const i16 *)((const u8 *)(p)->board + mvv_board_offset[(u16)(compact) & 0x3FU]))
+#else
+#define MVV_PIECE(p, compact) ((p)->board[c2sq((u16)(compact) & 0x3FU)])
+#endif
+
 /* The high byte's upper nibble selects a row of victim piece codes.
    The attacker type breaks ties in favor of the least valuable attacker. */
 #define MVV_LVA(p, mv) \
-    (mvv_value[(((u16)(mv) >> 8) & 0xF0U) | (p)->board[mto(mv)]] \
-     - TY((p)->board[mfrom(mv)]))
+    (mvv_value[(((u16)(mv) >> 8) & 0xF0U) | MVV_PIECE(p, (u16)(mv) >> 6)] \
+     - TY(MVV_PIECE(p, mv)))
 
 /* killer sanity: the move must be a genuine quiet pseudo-legal move of the
    side to move. A bare "from occupied, to empty" check is not enough: a
