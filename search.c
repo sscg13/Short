@@ -503,6 +503,16 @@ static const u8 check_square[64] = {
 #define CHECK_FROM(move) check_square[(move) & 0x3F]
 #define CHECK_TO(move) check_square[((move) >> 6) & 0x3F]
 
+/* The preceding pawn move can leave a clear promotion on the next turn. */
+static i16 recent_promotion_threat(Pos *p, i16 ply, i16 us) {
+    u16 last = path_move[ply - 1];
+    i16 to;
+    if (!last || TY(path_pc[ply - 1]) != 1) return 0;
+    to = CHECK_TO(last);
+    return (to & 0x70) == (us ? 0x60 : 0x10) &&
+           p->board[to + (us ? 16 : -16)] == EMPTY;
+}
+
 #if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
     !defined(NO_ASM_KING_RAY)
 #define ASM_KING_RAY 1
@@ -1013,6 +1023,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        and shared by the two stages below. */
     if (!in_check && node_type != NODE_PV) {
         Score eval;
+        int rfp_bound;
         if (!tt.eval_valid) {
             tt.eval = evaluate(p);
             tt.eval_valid = 1;
@@ -1025,7 +1036,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        rfp_bound = eval - depth * RFP_MARGIN;
+        /* Keep one more ply of margin against a newly offered promotion. */
+        if (rfp_bound >= beta &&
+            (rfp_bound - RFP_MARGIN >= beta || !recent_promotion_threat(p, ply, us))) {
             i16 differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
