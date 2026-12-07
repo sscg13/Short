@@ -1000,9 +1000,43 @@ static const u16 __near mvv_board_offset[64] = {
 
 /* The high byte's upper nibble selects a row of victim piece codes.
    The attacker type breaks ties in favor of the least valuable attacker. */
-#define MVV_LVA(p, mv) \
+#define MVV_LVA_C(p, mv) \
     (mvv_value[(((u16)(mv) >> 8) & 0xF0U) | MVV_PIECE(p, (u16)(mv) >> 6)] \
      - TY(MVV_PIECE(p, mv)))
+
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_MVV_BOARD_OFFSETS) && \
+    !defined(NO_ASM_CAPTURE_SCORE)
+/* Keep the board segment loaded for both piece reads. Shifting the move
+   left twice puts the compact destination in the low six bits of AH. */
+static i16 capture_score_asm(const i16 *board, u16 move);
+#pragma aux capture_score_asm = \
+    "mov es,dx" \
+    "mov si,ax" \
+    "and si,003fh" \
+    "shl si,1" \
+    "mov si,ss:mvv_board_offset[si]" \
+    "mov cx,es:[bx+si]" \
+    "and cx,7" \
+    "mov dl,ah" \
+    "and dx,00f0h" \
+    "shl ax,1" \
+    "shl ax,1" \
+    "mov al,ah" \
+    "and ax,003fh" \
+    "mov si,ax" \
+    "shl si,1" \
+    "mov si,ss:mvv_board_offset[si]" \
+    "or dx,es:[bx+si]" \
+    "mov si,dx" \
+    "shl si,1" \
+    "mov ax,ss:mvv_value[si]" \
+    "sub ax,cx" \
+    parm [bx dx] [ax] value [ax] modify exact [ax cx dx si es]
+#define MVV_LVA(p, mv) capture_score_asm((p)->board, (mv))
+#else
+#define MVV_LVA(p, mv) MVV_LVA_C((p), (mv))
+#endif
 
 /* killer sanity: the move must be a genuine quiet pseudo-legal move of the
    side to move. A bare "from occupied, to empty" check is not enough: a

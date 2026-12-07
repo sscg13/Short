@@ -395,11 +395,14 @@ typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
 /* Keeping the DOS quiet-score inputs local changes score costs by
    -7/-89/-78/-57
    on 80286/8088/8086/80186. */
+/* The inline DOS capture scorer changes capture-score costs by
+   -3/-46/-79/-28
+   on 80286/8088/8086/80186. */
 static const OrdCost ord_cost[4] = {
-    {  168,   51,   81,  117,    561,  296 }, /* 80286 */
-    {  430,  171,  267,  319,   1502,  974 }, /* 8088 */
-    {  373,  145,  234,  279,   1685,  853 }, /* 8086 */
-    {  253,   82,  129,  140,    879,  470 }, /* 80186 */
+    {  165,   51,   81,  117,    561,  296 }, /* 80286 */
+    {  384,  171,  267,  319,   1502,  974 }, /* 8088 */
+    {  294,  145,  234,  279,   1685,  853 }, /* 8086 */
+    {  225,   82,  129,  140,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -631,10 +634,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18207,  /* 80286 */
-    58099,  /* 8088 */
-    49970,  /* 8086 */
-    28988,  /* 80186 */
+    18200,  /* 80286 */
+    57998,  /* 8088 */
+    49794,  /* 8086 */
+    28925,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
