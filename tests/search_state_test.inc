@@ -204,6 +204,30 @@ static int search_state_selftest(void) {
         st_check(tt_probe(&original, 0, &hit) && hit.move == remembered,
                  "TT lower bound replaces the same-key move");
         tt_clear();
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 7, 40, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.move == remembered &&
+                 hit.depth == 7 && hit.score == 40 && hit.flag == TT_EXACT,
+                 "TT matching bounds retain the lower-bound move");
+
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        tt_store(&p, replacement, 7, 41, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == 41 && hit.flag == TT_UPPER,
+                 "TT keeps unequal bounds one-sided");
+
+        tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);
+        tt_new_search();
+        tt_store(&p, replacement, 7, 40, TT_UPPER, 0, 0, 0);
+        st_check(tt_probe(&p, 0, &hit) && hit.score == 40 && hit.flag == TT_UPPER,
+                 "TT cannot combine a bound from an older generation");
+
+        tt_store(&p, remembered, 7, MATE - 7, TT_LOWER, 1, 0, 0);
+        tt_store(&p, replacement, 7, MATE - 11, TT_UPPER, 5, 0, 0);
+        st_check(tt_probe(&p, 3, &hit) && hit.move == remembered &&
+                 hit.score == MATE - 9 && hit.flag == TT_EXACT,
+                 "TT compares matching mate bounds after ply normalization");
+
+        tt_clear();
         p.sig = 0xC000;
         original.sig = 0xD000;
         tt_store(&p, remembered, 7, 40, TT_LOWER, 0, 0, 0);

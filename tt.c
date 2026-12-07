@@ -226,8 +226,13 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
     }
     /* A fail-low supplies a bound, but no move that improved alpha.
        Keep an existing move for this position as the ordering hint. */
-    if (flag != TT_UPPER || e->key != p->sig || !e->move)
+    if (flag != TT_UPPER || e->key != p->sig || !e->move) {
         e->move = move;
+    } else if (e->score == score && e->info == TT_INFO(depth, TT_LOWER) &&
+               (e->stamp & TT_GENERATION_MASK) == tt_generation) {
+        /* Matching bounds at the same depth establish the stored score. */
+        flag = TT_EXACT;
+    }
     e->key = p->sig;
     e->score = score;
     e->eval = eval;
