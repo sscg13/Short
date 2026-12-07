@@ -91,7 +91,9 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
     if (moves_left == 1) {
         *soft_ms = *hard_ms = available;
     } else {
-        i32 extra = target / 2 + target / 4;
+        i32 extra = target / 2;
+        /* With two moves left and no increment, bank a quarter for the refill move. */
+        if (moves_left != 2 || increment_ms) extra += target / 4;
         *soft_ms = target / 2;
         if (*soft_ms < 1) *soft_ms = 1;
         *hard_ms = target > available - extra ? available : target + extra;
@@ -627,9 +629,9 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18550,  /* 80286 */
+    18547,  /* 80286 */
     59234,  /* 8088 */
-    51025,  /* 8086 */
+    51022,  /* 8086 */
     29466,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
@@ -820,7 +822,10 @@ i16 vclock_selftest(void) {
     for (i = 0; i < 20; ++i) { vclock_reset(); vclock_charge(); }
     vclock_limits_ms(&soft, &hard);
     if (soft != 90000L || hard != 315000L || vperiod_left != 20) ++failures;
-    vperiod_ms = 1000; vperiod_left = 1;
+    vperiod_ms = 1000; vperiod_left = 2;
+    vclock_limits_ms(&soft, &hard);
+    if (soft != 250 || hard != 750) ++failures;
+    vperiod_left = 1;
     vclock_limits_ms(&soft, &hard);
     if (soft != 970 || hard != 970) ++failures;
     vperiod_ms = 0; vperiod_left = 10;

@@ -34,6 +34,10 @@ int time_selftest(void) {
     tm_check(soft == 90000L && hard == 315000L, "2h/40 allocation");
     time_limits_ms(1000, 1, 0, &soft, &hard);
     tm_check(soft == 970 && hard == 970, "last move reserve");
+    time_limits_ms(1000, 2, 0, &soft, &hard);
+    tm_check(soft == 250 && hard == 750, "penultimate no-increment reserve");
+    time_limits_ms(1000, 2, 50, &soft, &hard);
+    tm_check(soft == 275 && hard == 962, "penultimate increment allocation");
     time_limits_ms(1000, 40, 2000, &soft, &hard);
     tm_check(soft == 485 && hard == 970, "increment cannot exceed bank");
     time_limits_ms(1000, 40, 0, &soft, &hard);
