@@ -141,7 +141,7 @@ void tt_clear(void) {
 }
 
 Score tt_recursive_qeval(Pos *p) {
-    u16 slot = tt_fold_key(&p->sig) & (Q_EVAL_ENTRIES - 1);
+    u16 slot = (u16)p->sig & (Q_EVAL_ENTRIES - 1);
     Score score;
     PCOUNT(c_q_eval_probe);
     if (q_eval_keys[slot] == p->sig && p->sig != 0)

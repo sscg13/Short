@@ -401,7 +401,7 @@ static const i16 tt_store_adjustment[4] = {
 };
 
 /* Lookup and miss bookkeeping for recursive quiescence evals. */
-static const i32 q_eval_probe_cost[4] = { 298, 910, 636, 383 };
+static const i32 q_eval_probe_cost[4] = { 234, 758, 525, 319 };
 
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
@@ -607,10 +607,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   28557
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19090,  /* 80286 */
-    61390,  /* 8088 */
-    53064,  /* 8086 */
-    30430,  /* 80186 */
+    19071,  /* 80286 */
+    61345,  /* 8088 */
+    53031,  /* 8086 */
+    30411,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
