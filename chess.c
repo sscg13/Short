@@ -2,8 +2,16 @@
 
 #include "engine.h"
 
-#ifdef ASM_SEE
+#if defined(ASM_SEE) || defined(ASM_GENQUIETS)
 #include <stddef.h>
+#endif
+#ifdef ASM_GENQUIETS
+typedef char quiet_asm_pos_offsets_must_match[
+    (offsetof(Pos, board) == 0 && offsetof(Pos, side) == 256) ? 1 : -1];
+extern i16 gen_quiet_steps_asm(Pos *p, u16 *list);
+#endif
+
+#ifdef ASM_SEE
 typedef char see_asm_king_offset_must_match[(offsetof(Pos, ks) == 262) ? 1 : -1];
 #endif
 
@@ -662,7 +670,8 @@ i16 gen_caps(Pos *p, u16 *list) {
    entries of board[128] are always EMPTY, and the on-board squares are visited
    in ascending order, so the move order matches a full 0..127 sweep -> node
    counts unchanged. */
-/* Both ordinary generators use the existing DOS encoding tables. */
+#if !defined(ASM_GENQUIETS) || defined(GENQUIETS_DIFF)
+/* The C fallback can use the existing DOS encoding tables as well. */
 #ifdef ASM_GENCAPS
 #define QUIET_FROM(sq) (mf[(sq)])
 #define QUIET_TO(sq)   (mt[(sq)])
@@ -670,14 +679,12 @@ i16 gen_caps(Pos *p, u16 *list) {
 #define QUIET_FROM(sq) ((u16)sq2c(sq))
 #define QUIET_TO(sq)   ((u16)(sq2c(sq) << 6))
 #endif
-i16 gen_quiets(Pos *p, u16 *list) {
+static i16 gen_quiet_steps_c(Pos *p, u16 *list) {
     u16 *out = list;
     i16 from, to, to2, pc, pt, us = p->side;
     i16 color = us ? 8 : 0, fwd = us ? -16 : 16;
     i16 promotion_rank = us ? 1 : 6, double_rank = us ? 6 : 1;
     i16 i, d, r;
-
-    PCOUNT(c_gen_quiets);
 
     for (from = 0; from < 128; from = (from + 9) & ~8) {
         u16 from_bits;
@@ -735,6 +742,34 @@ i16 gen_quiets(Pos *p, u16 *list) {
             }
         }
     }
+
+    return (i16)(out - list);
+}
+#undef QUIET_FROM
+#undef QUIET_TO
+#endif
+
+i16 gen_quiets(Pos *p, u16 *list) {
+    i16 us = p->side, n;
+    u16 *out;
+
+    PCOUNT(c_gen_quiets);
+#ifdef ASM_GENQUIETS
+    n = gen_quiet_steps_asm(p, list);
+#ifdef GENQUIETS_DIFF
+    {
+        u16 expected[256];
+        i16 count = gen_quiet_steps_c(p, expected);
+        if (n != count || memcmp(list, expected, count * sizeof(*list))) {
+            printf("gen_quiets mismatch: asm %d, C %d\n", n, count);
+            exit(1);
+        }
+    }
+#endif
+#else
+    n = gen_quiet_steps_c(p, list);
+#endif
+    out = list + n;
 
     /* castling (quiet, non-capture) */
     if (us == 0) {

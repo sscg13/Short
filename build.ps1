@@ -8,6 +8,8 @@ param(
     [switch]$NoAsmAttack,  # -NoAsmAttack: compile the C is_attacked instead of
                            # attack_opt.asm (kept to reproduce pre-adoption numbers)
     [switch]$NoAsmGenCaps, # -NoAsmGenCaps: compile the C gen_caps instead of gen_opt.asm
+    [switch]$NoAsmGenQuiets, # -NoAsmGenQuiets: use the C quiet generator
+    [switch]$GenQuietsDiff,  # -GenQuietsDiff: compare ordinary quiet lists with C
     [switch]$NoAsmRowAdd,  # -NoAsmRowAdd: compile the C nn_compute_persp row loop
                            # instead of nnue_opt.asm's nn_row_add (reproduction)
     [switch]$NoAsmCompute, # -NoAsmCompute: compile the whole C nn_compute_persp
@@ -37,7 +39,9 @@ $asmAttack  = -not $NoAsmAttack
 $asmGenCaps = -not $NoAsmGenCaps
 $asmSee     = -not $NoAsmSee -or $SeeDiff
 if ($AtkDiff)     { $asmAttack  = $true }
-if ($GenCapsDiff) { $asmGenCaps = $true }
+if ($GenCapsDiff -or $GenQuietsDiff) { $asmGenCaps = $true }
+# The quiet generator shares the capture generator's DOS encoding tables.
+$asmGenQuiets = $asmGenCaps -and (-not $NoAsmGenQuiets -or $GenQuietsDiff)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -75,6 +79,8 @@ foreach ($s in $sources) {
     if ($AtkDiff) { $flags += "-DATK_DIFF" }
     if ($asmGenCaps) { $flags += "-DASM_GENCAPS" }
     if ($GenCapsDiff) { $flags += "-DGENCAPS_DIFF" }
+    if ($asmGenQuiets) { $flags += "-DASM_GENQUIETS" }
+    if ($GenQuietsDiff) { $flags += "-DGENQUIETS_DIFF" }
     if ($NoAsmRowAdd) { $flags += "-DNNUE_DISABLE_ASM_ROWADD" }
     if ($NoAsmCompute) { $flags += "-DNNUE_DISABLE_ASM_COMPUTE" }
     if ($NoAsmPlan) { $flags += "-DNNUE_DISABLE_ASM_PLAN" }
@@ -106,6 +112,12 @@ if ($asmGenCaps) {
     & "$ow\binnt\wasm.exe" "gen_opt.asm"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $objs += "gen_opt.obj"
+}
+
+if ($asmGenQuiets) {
+    & "$ow\binnt\wasm.exe" "quiet_opt.asm"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $objs += "quiet_opt.obj"
 }
 
 if (-not $NoAsmPlan) {
