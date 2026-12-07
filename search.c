@@ -838,7 +838,9 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         return score > best ? score : best;
     }
 
-    /* Transposition table (non-root only). */
+    /* Transposition table (non-root only). Move remains zero on a miss.
+       A shallow search can later supply an ordering hint independently. */
+    tt.move = 0;
     if (ply) {
         if (tt_probe(p, ply, &tt)) {
             /* A full-key hit means the same position, so the stored move is
@@ -943,13 +945,17 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
-    /* Find a first move before the deeper PV search when the TT has no hint.
-       The shallow search enters this ply itself, so temporarily pop its path. */
-    if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
+    /* Find a first move when the TT has no hint. At expected cut nodes
+       require a shallow cutoff by a searched move before using its hint.
+       The probe enters this ply itself, so temporarily pop its path. */
+    if (ply && ply < 8 && depth >= 5 &&
+        (node_type == NODE_PV || (node_type == NODE_CUT && depth >= 7)) &&
         !in_check && !ttm && !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        Score seed_score;
         rep_n--;
-        (void)alphabeta(p, 2, alpha, beta, ply, half, NODE_PV);
-        ttm = pv_len[ply] ? pv[ply][0] : 0;
+        seed_score = alphabeta(p, 2, alpha, beta, ply, half, node_type);
+        if (pv_len[ply] && (node_type == NODE_PV || seed_score >= beta))
+            ttm = pv[ply][0];
         pv_len[ply] = 0;
         if (stop_now) return best;
         if (rep_enter(p, half, ply)) return 0;
@@ -1047,7 +1053,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* Check a promising TT capture at a higher bound first.
                        The current TT entry keeps its original search depth. */
                     if (depth >= PROBCUT_DEPTH && node_type == NODE_CUT && !in_check &&
-                        m == ttm && flags == 0 && u.cap != EMPTY &&
+                        m == tt.move && flags == 0 && u.cap != EMPTY &&
                         tt.depth >= depth - PROBCUT_REDUCTION &&
                         (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
                         beta > -MATE + MAXPLY && beta < MATE - MAXPLY - PROBCUT_MARGIN &&
