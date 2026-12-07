@@ -140,8 +140,8 @@ static int search_state_selftest(void) {
     mg.list = movebuf[0];
     mg.n = gen_caps(&p, mg.list);
     mg.idx = 0;
-    m = next_qcapture(&p, &mg);
-    st_check(m == candidate && !next_qcapture(&p, &mg), "qsearch yields the sole capture once");
+    m = next_qcapture(&p, &mg, NO_RECAPTURE);
+    st_check(m == candidate && !next_qcapture(&p, &mg, NO_RECAPTURE), "qsearch yields the sole capture once");
     mgen_init(&mg, 0, 0, 0, candidate, 0, 0);
     st_check(next_move(&p, &mg) == candidate, "sole capture can be the TT move");
     n = 0;
@@ -149,6 +149,18 @@ static int search_state_selftest(void) {
         if (m == candidate) n++;
     }
     st_check(n == 0, "capture stage skips the already returned TT move");
+
+    candidate = MK(0x45, 0x34, 0, 0);
+    parse_fen(&p, "4k3/8/8/1p3p2/2P1P3/8/8/4K3 w - - 0 1");
+    mg.n = gen_caps(&p, mg.list);
+    mg.idx = 0;
+    st_check(mg.n == 2 && next_qcapture(&p, &mg, RECAPTURE_TARGET(candidate)) == candidate,
+             "qsearch prefers an ordinary recapture at equal material");
+    parse_fen(&p, "4k3/8/8/1n3p2/2P1P3/8/8/4K3 w - - 0 1");
+    mg.n = gen_caps(&p, mg.list);
+    mg.idx = 0;
+    st_check(next_qcapture(&p, &mg, RECAPTURE_TARGET(candidate)) == MK(0x41, 0x32, 0, 0),
+             "qsearch still prefers the larger victim");
 
     /* A former rook killer can match a pawn push only with a promotion. */
     for (c = 0; c < 2; c++) {

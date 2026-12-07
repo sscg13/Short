@@ -484,6 +484,8 @@ i16 gen_quiets(Pos *p, u16 *list);
 void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
 void mgen_init_evasions(MGen *g, i16 ply);
 u16 next_move(Pos *p, MGen *g);
-u16 next_qcapture(Pos *p, MGen *g);
+#define RECAPTURE_TARGET(m) ((u16)(m) & 0xFFC0U)
+#define NO_RECAPTURE 0xFFFFU
+u16 next_qcapture(Pos *p, MGen *g, u16 recapture);
 
 #endif

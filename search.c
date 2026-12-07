@@ -655,7 +655,7 @@ static void sort_root(void) {
    (full staged generator) to find evasions, and score a mate properly.
    Returns the score from the side-to-move's point of view (negamax). */
 static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
-                     i16 check_possible) {
+                     i16 check_possible, u16 recapture) {
     MGen mg;
     u16 m;
     i16 us, in_check, legal = 0;
@@ -726,8 +726,9 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
 
     /* With no TT move or killers, the picker only returns moves generated
        for this side. Outside check they are all captures or promotions. */
-    while ((m = in_check ? next_move(p, &mg) : next_qcapture(p, &mg)) != 0) {
+    while ((m = in_check ? next_move(p, &mg) : next_qcapture(p, &mg, recapture)) != 0) {
         Undo u;
+        u16 child_recapture = NO_RECAPTURE;
         i16 from, pc, pt, illegal, child_half, child_check_possible = 1;
         Score score;
         if (stop_now) break;                     /* abort: stop trying moves at this node */
@@ -761,9 +762,10 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
         if (qd > 1 && ply < MAXPLY - 5 && mfl(m) == 0) {
             i16 king = p->ks[us ^ 1];
             child_check_possible = MAY_GIVE_CHECK(from, CHECK_TO(m), pc, king);
+            if (u.cap != EMPTY) child_recapture = RECAPTURE_TARGET(m);
         }
         score = -qsearch(p, -beta, -alpha, ply + 1, child_half, qd - 1,
-                         child_check_possible);
+                         child_check_possible, child_recapture);
         undo_move(p, m, &u);
         if (score > best) best = score;      /* fail-soft: track the best move */
         if (score > alpha) {
@@ -869,15 +871,18 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        best = 0 is not visible to qsearch (it searches captures only and cannot
        move into the repeat), so the floor is applied to its return here. */
     if (depth <= 0) {
-        u16 last = ply ? path_move[ply - 1] : 0;
+        u16 last = ply ? path_move[ply - 1] : 0, recapture = NO_RECAPTURE;
         i16 check_possible = 1;
         Score score;
         if (last && mfl(last) == 0 && ply < MAXPLY - 4) {
-            i16 king = p->ks[p->side];
-            check_possible = MAY_GIVE_CHECK(CHECK_FROM(last), CHECK_TO(last),
-                                            path_pc[ply - 1], king);
+            i16 king = p->ks[p->side], pc = path_pc[ply - 1];
+            check_possible = MAY_GIVE_CHECK(CHECK_FROM(last), CHECK_TO(last), pc, king);
+            /* A reset clock identifies a non-pawn capture. An ordinary pawn
+               capture also changes files. */
+            if (half == 0 && (TY(pc) != 1 || ((last ^ (last >> 6)) & 7)))
+                recapture = RECAPTURE_TARGET(last);
         }
-        score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible);
+        score = qsearch(p, alpha, beta, ply, half, MAX_QDEPTH, check_possible, recapture);
         if (ply) rep_n--;   /* pop entry pushed by rep_enter above */
         return score > best ? score : best;
     }

@@ -1041,8 +1041,9 @@ static void sort_quiets(u16 *list, i16 n) {
 }
 #endif
 
-/* Pick from the captures already generated for unchecked quiescence. */
-u16 next_qcapture(Pos *p, MGen *g) {
+/* Give an ordinary recapture three attacker-order points on the first pick.
+   Victim values retain priority over this bonus. */
+u16 next_qcapture(Pos *p, MGen *g, u16 recapture) {
     u16 *list = g->list, move;
     i16 idx = g->idx, n = g->n, i, best, best_score;
     PCOUNT(c_nextmove);
@@ -1050,13 +1051,17 @@ u16 next_qcapture(Pos *p, MGen *g) {
     g->idx = idx + 1;
     if (idx + 1 == n) return list[idx];
 
+    if (idx) recapture = NO_RECAPTURE;
     best = idx;
     PCOUNT(c_nm_capscan);
     best_score = MVV_LVA(p, list[idx]);
+    if (RECAPTURE_TARGET(list[idx]) == recapture) best_score += 3;
     for (i = idx + 1; i < n; ++i) {
         i16 score;
+        u16 candidate = list[i];
         PCOUNT(c_nm_capscan);
-        score = MVV_LVA(p, list[i]);
+        score = MVV_LVA(p, candidate);
+        if (RECAPTURE_TARGET(candidate) == recapture) score += 3;
         if (score > best_score) {
             best = i;
             best_score = score;
