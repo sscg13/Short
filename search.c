@@ -887,6 +887,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
     u16 m, ttm = 0, bestmove = 0, singular_move = 0;
     Score best = -INF, original_alpha = alpha;
     i16 us, legal = 0, in_check, move_count = 0, upcoming = 0, root_index = 0;
+    i16 null_mate_threat = 0;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
     TTData tt;
 
@@ -1066,6 +1067,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 sc = -alphabeta(p, nd, -beta, -beta + 1, ply + 1, half + 1, child_type);
                 nm_undo(p, saved_ep);
                 rep_floor = saved_floor; rep_game = saved_game;
+                /* Keep more defenses if the pass let the opponent force mate. */
+                null_mate_threat = sc <= -MATE + MAXPLY;
                 if (sc >= beta && !stop_now) {
                     rep_n--;
                     return sc;
@@ -1131,7 +1134,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                depths. The depth-one deficit can lower the move threshold. */
             if (prune_late && !first && best > -MATE + MAXPLY && flags == 0) {
                 i16 to = mto(m), captured = p->board[to];
-                if (captured == EMPTY && lmp_after &&
+                if (captured == EMPTY && lmp_after && !null_mate_threat &&
                     (move_count >= lmp_after ||
                      (depth == 1 && move_count >= 2 && tt.eval <= alpha - 180))) {
                     i16 probe = pruning_probe(p, m, pc, EMPTY);
@@ -1241,7 +1244,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                                        [move_count < LMR_TM ? move_count : LMR_TM - 1];
                         /* A quiet reply that cut off this context before
                            gets one ply back if it still arrives late. */
-                        if (node_type == NODE_PV || (R && (m == mg.cm || m == mg.fm)))
+                        if (node_type == NODE_PV ||
+                            (R && (null_mate_threat || m == mg.cm || m == mg.fm)))
                             R = (R > 1) ? (i16)(R - 1) : 0;
                         new_depth = depth - 1 - R;
                         if (new_depth < 1) new_depth = 1;
