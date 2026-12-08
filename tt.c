@@ -10,6 +10,7 @@
 
    Entry (16 bytes on both builds):
      key(8) | move(2) | score(2) | eval(2) | info(1) | stamp(1)
+   The move's high bit marks an ordering hint supplied only by a fail-low.
    info = depth (6 bits, 0..63) | flag (2 bits: EXACT/LOWER/UPPER/NONE).
    stamp = 7-bit search generation | low bit for static eval validity.
    NONE/depth 0 is an eval-only entry, never a search bound. The static eval
@@ -33,6 +34,7 @@
 #define TT_MASK      (TT_ENTRIES - 1)
 #define TT_EXTRA_ENTRIES 1024
 #define TT_EXTRA_MASK (TT_EXTRA_ENTRIES - 1)
+#define TT_MOVE_FAIL_LOW 0x8000U
 #define TT_EVAL_VALID 1
 #define TT_GENERATION_MASK 0xFE
 #define Q_EVAL_ENTRIES 256
@@ -49,7 +51,7 @@ static Score q_eval_scores[Q_EVAL_ENTRIES];
 
 typedef struct {
     Sig key;               /* full position signature */
-    u16 move;              /* best move (engine encoding) */
+    u16 move;              /* engine encoding plus TT_MOVE_FAIL_LOW */
     Score score;           /* score with bound; mate values node-relative */
     Score eval;            /* raw side-to-move static eval, no mate conversion */
     u8 info;               /* depth (0..63) | flag << 6 */
@@ -171,7 +173,7 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
 
     if (e->info != 0 && e->key == p->sig) {
         Score score = e->score;
-        data->move = e->move;
+        data->move = e->move & ~TT_MOVE_FAIL_LOW;
         if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score + ply : score - ply);
         data->score = score;
         data->flag = TT_FLAG(e->info);
@@ -224,10 +226,14 @@ void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
         eval = e->eval;
         eval_valid = 1;
     }
-    /* A fail-low supplies a bound, but no move that improved alpha.
-       Keep an existing move for this position as the ordering hint. */
-    if (flag != TT_UPPER || e->key != p->sig || !e->move)
+    /* Keep a move from an exact score or cutoff when a later search fails
+       low. Another fail-low can refresh a move that has only upper-bound
+       evidence. A terminal result has no move to tag. */
+    if (flag != TT_UPPER)
         e->move = move;
+    else if (e->key != p->sig || !e->move ||
+             (move && (e->move & TT_MOVE_FAIL_LOW)))
+        e->move = move ? move | TT_MOVE_FAIL_LOW : 0;
     e->key = p->sig;
     e->score = score;
     e->eval = eval;
