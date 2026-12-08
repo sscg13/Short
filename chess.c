@@ -1008,7 +1008,8 @@ static const u16 __near mvv_board_offset[64] = {
     !defined(PROFILE) && !defined(NO_MVV_BOARD_OFFSETS) && \
     !defined(NO_ASM_CAPTURE_SCORE)
 /* Keep the board segment loaded for both piece reads. Shifting the move
-   left twice puts the compact destination in the low six bits of AH. */
+   left twice puts the compact destination in the low six bits of AH.
+   The low byte holds each piece code. The attacker mask clears CH. */
 static i16 capture_score_asm(const i16 *board, u16 move);
 #pragma aux capture_score_asm = \
     "mov es,dx" \
@@ -1016,7 +1017,7 @@ static i16 capture_score_asm(const i16 *board, u16 move);
     "and si,003fh" \
     "shl si,1" \
     "mov si,ss:mvv_board_offset[si]" \
-    "mov cx,es:[bx+si]" \
+    "mov cl,es:[bx+si]" \
     "and cx,7" \
     "mov dl,ah" \
     "and dx,00f0h" \
@@ -1027,7 +1028,7 @@ static i16 capture_score_asm(const i16 *board, u16 move);
     "mov si,ax" \
     "shl si,1" \
     "mov si,ss:mvv_board_offset[si]" \
-    "or dx,es:[bx+si]" \
+    "or dl,es:[bx+si]" \
     "mov si,dx" \
     "shl si,1" \
     "mov ax,ss:mvv_value[si]" \

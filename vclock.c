@@ -404,9 +404,10 @@ typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
 /* The inline DOS capture scorer changes capture-score costs by
    -3/-46/-79/-28
    on 80286/8088/8086/80186. */
+/* Byte reads save 9 cycles per 8088 capture comparison. */
 static const OrdCost ord_cost[4] = {
     {  165,   51,   81,  117,    561,  296 }, /* 80286 */
-    {  384,  171,  267,  319,   1502,  974 }, /* 8088 */
+    {  375,  171,  267,  319,   1502,  974 }, /* 8088 */
     {  294,  145,  234,  279,   1685,  853 }, /* 8086 */
     {  225,   82,  129,  140,    879,  470 }, /* 80186 */
 };
@@ -640,8 +641,8 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26779
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18166,  /* 80286 */
-    57908,  /* 8088 */
+    18164,  /* 80286 */
+    57902,  /* 8088 */
     49734,  /* 8086 */
     28883,  /* 80186 */
 };
