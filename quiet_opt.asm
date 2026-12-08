@@ -26,8 +26,7 @@ QUIET_EMIT MACRO
 
 QUIET_STEP MACRO delta
         LOCAL   done
-        mov     bp, bx
-        add     bp, delta
+        lea     bp, delta[bx]
         test    bp, 110h
         jnz     short done
         cmp     byte ptr ds:[bp+si], 0
@@ -38,8 +37,7 @@ done:
 
 QUIET_RAY MACRO delta
         LOCAL   scan, done
-        mov     bp, bx
-        add     bp, delta
+        lea     bp, delta[bx]
 scan:
         test    bp, 110h
         jnz     short done
@@ -147,8 +145,7 @@ qg_pawn:
 
         cmp     ch, 0c0h
         je      short qg_white_done     ; promoting push belongs to gen_caps
-        mov     bp, bx
-        add     bp, 32
+        lea     bp, 32[bx]
         test    bp, 110h
         jnz     short qg_white_done
         cmp     byte ptr ds:[bp+si], 0
@@ -166,8 +163,7 @@ qg_white_done:
 qg_black_pawn:
         cmp     ch, 20h
         je      short qg_black_done
-        mov     bp, bx
-        sub     bp, 32
+        lea     bp, -32[bx]
         test    bp, 110h
         jnz     short qg_black_done
         cmp     byte ptr ds:[bp+si], 0
