@@ -28,6 +28,7 @@
    re-verified (see vclock.c calibration notes). */
 
 #include "engine.h"
+#include <stddef.h>
 
 #define TT_ENTRIES   4096          /* 65536 / 16 */
 #define TT_MASK      (TT_ENTRIES - 1)
@@ -156,6 +157,39 @@ void tt_new_search(void) {
     tt_generation = (u8)(tt_generation + 2);
 }
 
+#if defined(__WATCOMC__) && !defined(__386__)
+/* Use one segment for the entry and one for the output record. The C
+   hit path otherwise switches DS between most individual field accesses. */
+typedef char tt_hit_offsets_must_match[
+    offsetof(TTEnt, move) == 8 && offsetof(TTEnt, score) == 10 &&
+    offsetof(TTEnt, eval) == 12 && offsetof(TTEnt, info) == 14 &&
+    offsetof(TTEnt, stamp) == 15 && offsetof(TTData, move) == 0 &&
+    offsetof(TTData, eval) == 4 && offsetof(TTData, flag) == 6 &&
+    offsetof(TTData, depth) == 8 && offsetof(TTData, eval_valid) == 12 &&
+    TT_EVAL_VALID == 1 ? 1 : -1];
+static Score tt_load_hit(TTEnt *entry, TTData *data, u16 generation);
+#pragma aux tt_load_hit = \
+    "mov ax, [si+8]" \
+    "mov es:[di], ax" \
+    "mov ax, [si+12]" \
+    "mov es:[di+4], ax" \
+    "xor ah, ah" \
+    "mov al, [si+14]" \
+    "mov bx, ax" \
+    "mov cl, 6" \
+    "shr ax, cl" \
+    "and bx, 3fh" \
+    "mov es:[di+6], ax" \
+    "mov es:[di+8], bx" \
+    "mov al, [si+15]" \
+    "and ax, 1" \
+    "mov es:[di+12], ax" \
+    "or al, dl" \
+    "mov [si+15], al" \
+    "mov ax, [si+10]" \
+    parm [ds si] [es di] [dx] value [ax] modify exact [ax bx cx]
+#endif
+
 /* probe: 1 on a hit. Fills the stored move/score/flag/depth/eval. The stored
    node-relative mate score is translated back to root-relative at the caller's
    ply; bounds/ordering decisions are left to the caller. */
@@ -170,15 +204,19 @@ i16 tt_probe(Pos *p, i16 ply, TTData *data) {
     PCOUNT(c_tt_probe);
 
     if (e->info != 0 && e->key == p->sig) {
+#if defined(__WATCOMC__) && !defined(__386__)
+        Score score = tt_load_hit(e, data, tt_generation);
+#else
         Score score = e->score;
         data->move = e->move;
-        if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score + ply : score - ply);
-        data->score = score;
         data->flag = TT_FLAG(e->info);
         data->depth = TT_DEPTH(e->info);
         data->eval = e->eval;
         data->eval_valid = e->stamp & TT_EVAL_VALID;
         e->stamp = (u8)(tt_generation | data->eval_valid);
+#endif
+        if (TT_MATE_SCORE(score)) score = (Score)(score < 0 ? score + ply : score - ply);
+        data->score = score;
         return 1;
     }
     return 0;

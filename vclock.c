@@ -427,8 +427,13 @@ static const i16 see_probe_adjustment[4] = {
 /* Direct key folds shorten probes. Bound stores reuse the probed slot,
    as eval-only writes already did. Each adjustment is relative to the
    original costs in the CPU table. */
-static const i16 tt_fold_adjustment[4] = {
-    -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
+/* Fold and miss-path savings, plus the additional savings on TT hits.
+   Measured by matched DOS probe microbenchmarks on each target. */
+static const i16 tt_probe_adjustment[4] = {
+    -151, -570, -532, -366     /* 80286, 8088, 8086, 80186 */
+};
+static const i16 tt_hit_adjustment[4] = {
+    -54, -252, -218, -123
 };
 static const i16 tt_store_adjustment[4] = {
     -211, -678, -740, -429
@@ -449,7 +454,8 @@ static i64 vclock_cyc(void) {
     r += (i64)w->nm  * (c_nn_make + c_nn_undo);
     r += (i64)w->rf  * c_refresh;
     r += (i64)w->ev  * c_nn_eval;
-    r += ((i64)w->tp + tt_fold_adjustment[vcpu_model]) * c_tt_probe;
+    r += ((i64)w->tp + tt_probe_adjustment[vcpu_model]) * c_tt_probe;
+    r += (i64)tt_hit_adjustment[vcpu_model] * c_tt_hit;
     r += ((i64)w->ts + tt_store_adjustment[vcpu_model]) * c_tt_store;
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
@@ -641,10 +647,10 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_NODES   26797
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    18204,  /* 80286 */
-    58018,  /* 8088 */
-    49821,  /* 8086 */
-    28938,  /* 80186 */
+    18199,  /* 80286 */
+    57977,  /* 8088 */
+    49803,  /* 8086 */
+    28666,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
