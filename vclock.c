@@ -211,10 +211,11 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    -102/-355/-308/-157 cycles on 80286/8088/8086/80186. */
 /* Copying the saved Zobrist signature changes the shared make/undo charge by
    -15/-34/-50/-7 cycles on 80286/8088/8086/80186. */
+/* Byte occupancy checks save 176 cycles per quiet generation on the 8088. */
 static const VW vw_tab[4] = {
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
     {    656,      0,   4614,   5343, 135646,    823,    520,   2662,   4504,   1854,   2433,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  11581, 465065,   2604,   1897,   8696,  15476,   4393,   5398,   2246,   2389 }, /* 8088 */
+    {   1970,      0,  12093,  11405, 465065,   2604,   1897,   8696,  15476,   4393,   5398,   2246,   2389 }, /* 8088 */
     {   1693,      0,  10353,   9472, 413168,   2220,   1636,   7999,  12971,   3306,   4434,   1915,   2011 }, /* 8086 */
     {   1003,    131,   6170,   6958, 215267,   1312,    907,   4669,   6999,   2739,   3312,   1181,   1228 }, /* 80186 */
 };
@@ -635,7 +636,7 @@ i32 vclock_est_nps(i32 nodes) {
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
     18200,  /* 80286 */
-    57998,  /* 8088 */
+    57992,  /* 8088 */
     49794,  /* 8086 */
     28925,  /* 80186 */
 };

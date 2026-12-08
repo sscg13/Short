@@ -1,6 +1,7 @@
 ; quiet_opt.asm - ordinary quiet moves for the 16-bit DOS engine.
 ; Castling is appended by gen_quiets in C. The board and direction orders
 ; below match gen_quiet_steps_c, including single pushes before doubles.
+; The low byte holds the complete piece code, including zero for empty.
 ;
 ; Watcom large model: AX:DX = Pos *, BX:CX = u16 *, AX returns the count.
 ; DS:SI is the board, ES:DI is the output, BX and BP are doubled squares,
@@ -29,7 +30,7 @@ QUIET_STEP MACRO delta
         add     bp, delta
         test    bp, 110h
         jnz     short done
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short done
         QUIET_EMIT
 done:
@@ -42,7 +43,7 @@ QUIET_RAY MACRO delta
 scan:
         test    bp, 110h
         jnz     short done
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short done
         QUIET_EMIT
         add     bp, delta
@@ -150,13 +151,13 @@ qg_pawn:
         add     bp, 32
         test    bp, 110h
         jnz     short qg_white_done
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_white_done
         QUIET_EMIT
         cmp     ch, 20h
         jne     short qg_white_done
         add     bp, 32
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_white_done
         QUIET_EMIT
 qg_white_done:
@@ -169,13 +170,13 @@ qg_black_pawn:
         sub     bp, 32
         test    bp, 110h
         jnz     short qg_black_done
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_black_done
         QUIET_EMIT
         cmp     ch, 0c0h
         jne     short qg_black_done
         sub     bp, 32
-        cmp     word ptr ds:[bp+si], 0
+        cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_black_done
         QUIET_EMIT
 qg_black_done:
