@@ -50,12 +50,13 @@ scan:
 done:
         ENDM
 
-; Keep BX on the rank base while empty squares fall through. Only an
-; occupied square needs its own offset for move emission and resuming.
+; Only a piece of the moving color needs an origin offset and dispatch.
 QUIET_PROBE MACRO displacement, occupied
         mov     al, [bx+si+displacement]
-        test    al, al
-        jnz     short occupied
+        xor     al, cl
+        dec     al
+        cmp     al, 5
+        jbe     short occupied
         ENDM
 
 QUIET_OCCUPIED MACRO entry, displacement
@@ -107,6 +108,12 @@ qg_rank_done:
         pop     si
         ret
 
+qg_occupied:
+        mov     dx, ss:_mf[bx]
+        xor     ah, ah
+        mov     bp, ax
+        shl     bp, 1
+        jmp     word ptr cs:qg_piece[bp]
         QUIET_OCCUPIED qg_occupied_b,  2
         QUIET_OCCUPIED qg_occupied_c,  4
         QUIET_OCCUPIED qg_occupied_d,  6
@@ -114,16 +121,6 @@ qg_rank_done:
         QUIET_OCCUPIED qg_occupied_f, 10
         QUIET_OCCUPIED qg_occupied_g, 12
         QUIET_OCCUPIED qg_occupied_h, 14
-qg_occupied:
-        xor     al, cl
-        dec     al
-        cmp     al, 5
-        ja      short qg_next
-        mov     dx, ss:_mf[bx]
-        xor     ah, ah
-        mov     bp, ax
-        shl     bp, 1
-        jmp     word ptr cs:qg_piece[bp]
 qg_next:
         ; BX now denotes the occupied square. The file selects the next
         ; probe, while the probe itself needs the rank base.
