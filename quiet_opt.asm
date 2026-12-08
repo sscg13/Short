@@ -38,14 +38,15 @@ done:
 QUIET_RAY MACRO delta
         LOCAL   scan, done
         lea     bp, delta[bx]
-scan:
         test    bp, 110h
         jnz     short done
+scan:
         cmp     byte ptr ds:[bp+si], 0
         jnz     short done
         QUIET_EMIT
         add     bp, delta
-        jmp     short scan
+        test    bp, 110h
+        jz      short scan
 done:
         ENDM
 
