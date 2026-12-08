@@ -479,6 +479,7 @@ int calcheck(void);                     /* `chess calcheck`: bench 4 then the ga
 void parse_fen(Pos *p, const char *s);
 Score evaluate(Pos *p);
 void zob_init(void);              /* one-time Zobrist key tables (dedicated init) */
+u8 pawn_structure_byte(const Pos *p);
 i16 gen_caps(Pos *p, u16 *list);
 i16 gen_quiets(Pos *p, u16 *list);
 void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);

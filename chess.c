@@ -96,6 +96,17 @@ void zob_init(void) {
     rep_table_init();
 }
 
+/* This small hash indexes a heuristic table. Position keys stay 64-bit. */
+u8 pawn_structure_byte(const Pos *p) {
+    i16 sq;
+    u8 key = 0;
+    for (sq = 0; sq < 128; sq = (sq + 9) & ~8) {
+        i16 pc = p->board[sq];
+        if (pc == WP || pc == BP) key ^= (u8)zpsq[pc][sq2c(sq)];
+    }
+    return key;
+}
+
 /* ep-square key index: -1 (no ep) -> 64, else compact square */
 #define ZEPI(ep) ((ep) < 0 ? 64 : (i16)sq2c(ep))
 

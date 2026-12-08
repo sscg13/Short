@@ -299,13 +299,21 @@ u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
 
-/* A new game/position must not inherit ordering learned in earlier games. */
+#define RFP_PAWN_CORRECTION_MAX 32
+#if defined(__WATCOMC__) && defined(__I86__)
+static u8 _far rfp_pawn_correction[2][256];
+#else
+static u8 rfp_pawn_correction[2][256];
+#endif
+
+/* A new game/position must not inherit search history from earlier games. */
 void search_clear_ordering(void) {
     memset(killers, 0, sizeof killers);
     memset(qhist, 0, sizeof qhist);
     memset(reply_history, 0, sizeof reply_history);
     memset(counter_move, 0, sizeof counter_move);
     memset(follow_move, 0, sizeof follow_move);
+    memset(rfp_pawn_correction, 0, sizeof rfp_pawn_correction);
 }
 
 #if defined(__WATCOMC__) && QH_MAX == 512
@@ -1013,6 +1021,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        and shared by the two stages below. */
     if (!in_check && node_type != NODE_PV) {
         Score eval;
+        i16 rfp_margin;
         if (!tt.eval_valid) {
             tt.eval = evaluate(p);
             tt.eval_valid = 1;
@@ -1025,7 +1034,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        rfp_margin = depth * RFP_MARGIN;
+        if (eval - rfp_margin >= beta &&
+            !(depth >= 2 && depth <= 4 && rep_game && !upcoming &&
+              rep_prev_path[rep_n - 1] == -1 &&
+              eval - rfp_margin < beta + RFP_PAWN_CORRECTION_MAX &&
+              eval - rfp_margin < beta + rfp_pawn_correction[p->side][pawn_structure_byte(p)])) {
             i16 differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
@@ -1325,6 +1339,21 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
+        /* Learn an overestimate only when the search bound proves its direction. */
+        if (depth >= 2 && depth <= 4 && rep_game && !in_check && !upcoming &&
+            rep_prev_path[rep_n] == -1 && tt.eval_valid && bestmove &&
+            !mfl(bestmove) && p->board[mto(bestmove)] == EMPTY &&
+            tt.eval >= -4096 && tt.eval <= 4096 && best >= -4096 && best <= 4096) {
+            i16 difference = tt.eval - best, sample = -1;
+            if (flag != TT_LOWER && difference >= 64) {
+                sample = difference / 4;
+                if (sample > RFP_PAWN_CORRECTION_MAX) sample = RFP_PAWN_CORRECTION_MAX;
+            } else if (flag != TT_UPPER && difference <= 16) sample = 0;
+            if (sample >= 0) {
+                u8 *entry = &rfp_pawn_correction[p->side][pawn_structure_byte(p)];
+                *entry = (u8)((3 * *entry + sample) >> 2);
+            }
+        }
         tt_store_slot(p, tt.slot, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
     }
     return best;
