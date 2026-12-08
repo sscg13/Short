@@ -145,10 +145,8 @@ qg_pawn:
         jnz     short qg_black_pawn
 
         cmp     ch, 0c0h
-        je      short qg_white_done     ; promoting push belongs to gen_caps
+        jae     short qg_white_done     ; promotion rank or no next rank
         lea     bp, 32[bx]
-        test    bp, 110h
-        jnz     short qg_white_done
         cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_white_done
         QUIET_EMIT
@@ -163,10 +161,8 @@ qg_white_done:
 
 qg_black_pawn:
         cmp     ch, 20h
-        je      short qg_black_done
+        jbe     short qg_black_done     ; promotion rank or no next rank
         lea     bp, -32[bx]
-        test    bp, 110h
-        jnz     short qg_black_done
         cmp     byte ptr ds:[bp+si], 0
         jnz     short qg_black_done
         QUIET_EMIT
