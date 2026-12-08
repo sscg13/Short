@@ -1105,7 +1105,16 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
-        if (pm) mg.previous_to = (pm >> 6) & 0x3F;
+        if (pm) {
+            mg.previous_to = (pm >> 6) & 0x3F;
+            if (in_check) {
+                i16 to = CHECK_TO(pm);
+                i16 checker = p->board[to];
+                if (TY(checker) <= 2 &&
+                    (king_line[(u8)(to - p->ks[us])] & direct_check[checker]))
+                    mg.checker_to = pm & 0x0FC0U;
+            }
+        }
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }

@@ -1090,6 +1090,7 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->fm = fm;
     g->previous_to = -1;
     g->defer_losing = 0;
+    g->checker_to = 0xFFFFU;
 }
 
 /* Checked quiescence uses both capture and quiet evasion stages. */
@@ -1099,6 +1100,7 @@ void mgen_init_evasions(MGen *g, i16 ply) {
     g->stage = MG_CAPS;
     g->ttm = 0;
     g->defer_losing = 0;
+    g->checker_to = 0xFFFFU;
     g->k0 = g->k1 = 0;
     g->cm = g->fm = 0;
     g->previous_to = -1;
@@ -1240,6 +1242,9 @@ u16 next_move(Pos *p, MGen *g) {
                 if (mv == g->ttm) continue;               /* already tried */
                 PCOUNT(c_nm_capscan);
                 s = MVV_LVA(p, mv);
+                /* Keep promotions first. Prefer an ordinary capture
+                   of the pawn or knight that just gave check. */
+                if ((mv & 0xFFC0U) == g->checker_to) s += 8192;
                 if (s > bscore) { bscore = s; best = i; }
             }
             if (best < 0) break;

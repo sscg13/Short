@@ -118,6 +118,7 @@ typedef struct {
     i16 previous_to;  /* compact destination of the previous move, or -1 */
     i16 defer_losing; /* try killers before selected SEE-losing captures */
     i16 capture_end;  /* start of deferred captures in the active list */
+    u16 checker_to;   /* encoded checker square, or 0xFFFF */
 } MGen;
 
 #define MAXPLY 32         /* killers[] rows; movebuf rows cover ply 0..MAXPLY-1 */
