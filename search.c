@@ -1248,7 +1248,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     }
                     if (new_depth < depth - 1) {
                         score = -alphabeta(p, new_depth, -alpha - 1, -alpha, ply + 1, child_half, NODE_CUT);
-                        if (score > alpha)
+                        /* Verify early quiets whose reduced score narrowly missed. */
+                        if (score > alpha || (!stop_now && depth >= 5 && move_count <= 8 &&
+                            node_type == NODE_CUT && !in_check && score >= alpha - 12 &&
+                            score > -MATE + MAXPLY && alpha < MATE - MAXPLY))
                             score = -alphabeta(p, depth - 1, -alpha - 1, -alpha, ply + 1, child_half, child_type);
                         else
                             history_depth = new_depth + 1;
