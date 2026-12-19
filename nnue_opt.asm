@@ -70,609 +70,528 @@ nn_make_move_ PROC FAR
         shl     bx, 1
         shl     bx, 1
         shl     bx, 1
-        mov     di, OFFSET _nn_acc
-        mov     cx, ss:_nn_ply
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        add     di, cx
-        mov     bp, di
-        add     di, 256
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
+        mov     ah, byte ptr ss:_nn_ply
+        ror     al, 1                   ; ply*256 + perspective*128
+        mov     bp, OFFSET _nn_acc
         add     bp, ax
-        add     di, ax
+        lea     di, [bp+256]
         mov     ax, SEG _nn_w1
         mov     ds, ax
         add     si, OFFSET _nn_w1
         add     bx, OFFSET _nn_w1
         mov     ax, ss
         mov     es, ax
-        lodsb
-        cbw
-        mov     dx, ax
         mov     al, [bx+0]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+0]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+0]
+        stosw
         mov     al, [bx+1]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+2]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+2]
+        stosw
         mov     al, [bx+2]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+4]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+4]
+        stosw
         mov     al, [bx+3]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+6]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+6]
+        stosw
         mov     al, [bx+4]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+8]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+8]
+        stosw
         mov     al, [bx+5]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+10]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+10]
+        stosw
         mov     al, [bx+6]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+12]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+12]
+        stosw
         mov     al, [bx+7]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+14]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+14]
+        stosw
         mov     al, [bx+8]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+16]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+16]
+        stosw
         mov     al, [bx+9]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+18]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+18]
+        stosw
         mov     al, [bx+10]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+20]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+20]
+        stosw
         mov     al, [bx+11]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+22]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+22]
+        stosw
         mov     al, [bx+12]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+24]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+24]
+        stosw
         mov     al, [bx+13]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+26]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+26]
+        stosw
         mov     al, [bx+14]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+28]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+28]
+        stosw
         mov     al, [bx+15]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+30]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+30]
+        stosw
         mov     al, [bx+16]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+32]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+32]
+        stosw
         mov     al, [bx+17]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+34]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+34]
+        stosw
         mov     al, [bx+18]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+36]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+36]
+        stosw
         mov     al, [bx+19]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+38]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+38]
+        stosw
         mov     al, [bx+20]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+40]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+40]
+        stosw
         mov     al, [bx+21]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+42]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+42]
+        stosw
         mov     al, [bx+22]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+44]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+44]
+        stosw
         mov     al, [bx+23]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+46]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+46]
+        stosw
         mov     al, [bx+24]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+48]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+48]
+        stosw
         mov     al, [bx+25]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+50]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+50]
+        stosw
         mov     al, [bx+26]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+52]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+52]
+        stosw
         mov     al, [bx+27]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+54]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+54]
+        stosw
         mov     al, [bx+28]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+56]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+56]
+        stosw
         mov     al, [bx+29]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+58]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+58]
+        stosw
         mov     al, [bx+30]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+60]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+60]
+        stosw
         mov     al, [bx+31]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+62]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+62]
+        stosw
         mov     al, [bx+32]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+64]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+64]
+        stosw
         mov     al, [bx+33]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+66]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+66]
+        stosw
         mov     al, [bx+34]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+68]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+68]
+        stosw
         mov     al, [bx+35]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+70]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+70]
+        stosw
         mov     al, [bx+36]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+72]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+72]
+        stosw
         mov     al, [bx+37]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+74]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+74]
+        stosw
         mov     al, [bx+38]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+76]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+76]
+        stosw
         mov     al, [bx+39]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+78]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+78]
+        stosw
         mov     al, [bx+40]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+80]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+80]
+        stosw
         mov     al, [bx+41]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+82]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+82]
+        stosw
         mov     al, [bx+42]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+84]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+84]
+        stosw
         mov     al, [bx+43]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+86]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+86]
+        stosw
         mov     al, [bx+44]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+88]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+88]
+        stosw
         mov     al, [bx+45]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+90]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+90]
+        stosw
         mov     al, [bx+46]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+92]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+92]
+        stosw
         mov     al, [bx+47]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+94]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+94]
+        stosw
         mov     al, [bx+48]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+96]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+96]
+        stosw
         mov     al, [bx+49]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+98]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+98]
+        stosw
         mov     al, [bx+50]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+100]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+100]
+        stosw
         mov     al, [bx+51]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+102]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+102]
+        stosw
         mov     al, [bx+52]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+104]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+104]
+        stosw
         mov     al, [bx+53]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+106]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+106]
+        stosw
         mov     al, [bx+54]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+108]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+108]
+        stosw
         mov     al, [bx+55]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+110]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+110]
+        stosw
         mov     al, [bx+56]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+112]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+112]
+        stosw
         mov     al, [bx+57]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+114]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+114]
+        stosw
         mov     al, [bx+58]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+116]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+116]
+        stosw
         mov     al, [bx+59]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+118]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+118]
+        stosw
         mov     al, [bx+60]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+120]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+120]
+        stosw
         mov     al, [bx+61]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+122]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+122]
+        stosw
         mov     al, [bx+62]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+124]
-        add     ax, dx
-        stosw
+        mov     dx, ax
         lodsb
         cbw
-        mov     dx, ax
+        sub     ax, dx
+        add     ax, [bp+124]
+        stosw
         mov     al, [bx+63]
         cbw
-        sub     dx, ax
-        mov     ax, [bp+126]
-        add     ax, dx
+        mov     dx, ax
+        lodsb
+        cbw
+        sub     ax, dx
+        add     ax, [bp+126]
         stosw
         pop     ds
         pop     di
@@ -719,25 +638,9 @@ nn_make_cap_ PROC FAR
         shl     di, 1
         shl     di, 1
         shl     di, 1
-        mov     bp, OFFSET _nn_acc
-        mov     cx, ss:_nn_ply
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        add     bp, cx
-        add     bp, 256
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
+        mov     ah, byte ptr ss:_nn_ply
+        ror     al, 1                   ; ply*256 + perspective*128
+        mov     bp, OFFSET _nn_acc+256
         add     bp, ax
         mov     ax, SEG _nn_w1
         mov     ds, ax
@@ -753,9 +656,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+0]
         cbw
         sub     dx, ax
-        mov     ax, [bp-256]
-        add     ax, dx
-        mov     [bp+0], ax
+        add     dx, [bp-256]
+        mov     [bp+0], dx
         lodsb
         cbw
         mov     dx, ax
@@ -765,9 +667,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+1]
         cbw
         sub     dx, ax
-        mov     ax, [bp-254]
-        add     ax, dx
-        mov     [bp+2], ax
+        add     dx, [bp-254]
+        mov     [bp+2], dx
         lodsb
         cbw
         mov     dx, ax
@@ -777,9 +678,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+2]
         cbw
         sub     dx, ax
-        mov     ax, [bp-252]
-        add     ax, dx
-        mov     [bp+4], ax
+        add     dx, [bp-252]
+        mov     [bp+4], dx
         lodsb
         cbw
         mov     dx, ax
@@ -789,9 +689,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+3]
         cbw
         sub     dx, ax
-        mov     ax, [bp-250]
-        add     ax, dx
-        mov     [bp+6], ax
+        add     dx, [bp-250]
+        mov     [bp+6], dx
         lodsb
         cbw
         mov     dx, ax
@@ -801,9 +700,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+4]
         cbw
         sub     dx, ax
-        mov     ax, [bp-248]
-        add     ax, dx
-        mov     [bp+8], ax
+        add     dx, [bp-248]
+        mov     [bp+8], dx
         lodsb
         cbw
         mov     dx, ax
@@ -813,9 +711,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+5]
         cbw
         sub     dx, ax
-        mov     ax, [bp-246]
-        add     ax, dx
-        mov     [bp+10], ax
+        add     dx, [bp-246]
+        mov     [bp+10], dx
         lodsb
         cbw
         mov     dx, ax
@@ -825,9 +722,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+6]
         cbw
         sub     dx, ax
-        mov     ax, [bp-244]
-        add     ax, dx
-        mov     [bp+12], ax
+        add     dx, [bp-244]
+        mov     [bp+12], dx
         lodsb
         cbw
         mov     dx, ax
@@ -837,9 +733,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+7]
         cbw
         sub     dx, ax
-        mov     ax, [bp-242]
-        add     ax, dx
-        mov     [bp+14], ax
+        add     dx, [bp-242]
+        mov     [bp+14], dx
         lodsb
         cbw
         mov     dx, ax
@@ -849,9 +744,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+8]
         cbw
         sub     dx, ax
-        mov     ax, [bp-240]
-        add     ax, dx
-        mov     [bp+16], ax
+        add     dx, [bp-240]
+        mov     [bp+16], dx
         lodsb
         cbw
         mov     dx, ax
@@ -861,9 +755,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+9]
         cbw
         sub     dx, ax
-        mov     ax, [bp-238]
-        add     ax, dx
-        mov     [bp+18], ax
+        add     dx, [bp-238]
+        mov     [bp+18], dx
         lodsb
         cbw
         mov     dx, ax
@@ -873,9 +766,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+10]
         cbw
         sub     dx, ax
-        mov     ax, [bp-236]
-        add     ax, dx
-        mov     [bp+20], ax
+        add     dx, [bp-236]
+        mov     [bp+20], dx
         lodsb
         cbw
         mov     dx, ax
@@ -885,9 +777,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+11]
         cbw
         sub     dx, ax
-        mov     ax, [bp-234]
-        add     ax, dx
-        mov     [bp+22], ax
+        add     dx, [bp-234]
+        mov     [bp+22], dx
         lodsb
         cbw
         mov     dx, ax
@@ -897,9 +788,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+12]
         cbw
         sub     dx, ax
-        mov     ax, [bp-232]
-        add     ax, dx
-        mov     [bp+24], ax
+        add     dx, [bp-232]
+        mov     [bp+24], dx
         lodsb
         cbw
         mov     dx, ax
@@ -909,9 +799,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+13]
         cbw
         sub     dx, ax
-        mov     ax, [bp-230]
-        add     ax, dx
-        mov     [bp+26], ax
+        add     dx, [bp-230]
+        mov     [bp+26], dx
         lodsb
         cbw
         mov     dx, ax
@@ -921,9 +810,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+14]
         cbw
         sub     dx, ax
-        mov     ax, [bp-228]
-        add     ax, dx
-        mov     [bp+28], ax
+        add     dx, [bp-228]
+        mov     [bp+28], dx
         lodsb
         cbw
         mov     dx, ax
@@ -933,9 +821,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+15]
         cbw
         sub     dx, ax
-        mov     ax, [bp-226]
-        add     ax, dx
-        mov     [bp+30], ax
+        add     dx, [bp-226]
+        mov     [bp+30], dx
         lodsb
         cbw
         mov     dx, ax
@@ -945,9 +832,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+16]
         cbw
         sub     dx, ax
-        mov     ax, [bp-224]
-        add     ax, dx
-        mov     [bp+32], ax
+        add     dx, [bp-224]
+        mov     [bp+32], dx
         lodsb
         cbw
         mov     dx, ax
@@ -957,9 +843,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+17]
         cbw
         sub     dx, ax
-        mov     ax, [bp-222]
-        add     ax, dx
-        mov     [bp+34], ax
+        add     dx, [bp-222]
+        mov     [bp+34], dx
         lodsb
         cbw
         mov     dx, ax
@@ -969,9 +854,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+18]
         cbw
         sub     dx, ax
-        mov     ax, [bp-220]
-        add     ax, dx
-        mov     [bp+36], ax
+        add     dx, [bp-220]
+        mov     [bp+36], dx
         lodsb
         cbw
         mov     dx, ax
@@ -981,9 +865,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+19]
         cbw
         sub     dx, ax
-        mov     ax, [bp-218]
-        add     ax, dx
-        mov     [bp+38], ax
+        add     dx, [bp-218]
+        mov     [bp+38], dx
         lodsb
         cbw
         mov     dx, ax
@@ -993,9 +876,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+20]
         cbw
         sub     dx, ax
-        mov     ax, [bp-216]
-        add     ax, dx
-        mov     [bp+40], ax
+        add     dx, [bp-216]
+        mov     [bp+40], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1005,9 +887,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+21]
         cbw
         sub     dx, ax
-        mov     ax, [bp-214]
-        add     ax, dx
-        mov     [bp+42], ax
+        add     dx, [bp-214]
+        mov     [bp+42], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1017,9 +898,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+22]
         cbw
         sub     dx, ax
-        mov     ax, [bp-212]
-        add     ax, dx
-        mov     [bp+44], ax
+        add     dx, [bp-212]
+        mov     [bp+44], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1029,9 +909,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+23]
         cbw
         sub     dx, ax
-        mov     ax, [bp-210]
-        add     ax, dx
-        mov     [bp+46], ax
+        add     dx, [bp-210]
+        mov     [bp+46], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1041,9 +920,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+24]
         cbw
         sub     dx, ax
-        mov     ax, [bp-208]
-        add     ax, dx
-        mov     [bp+48], ax
+        add     dx, [bp-208]
+        mov     [bp+48], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1053,9 +931,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+25]
         cbw
         sub     dx, ax
-        mov     ax, [bp-206]
-        add     ax, dx
-        mov     [bp+50], ax
+        add     dx, [bp-206]
+        mov     [bp+50], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1065,9 +942,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+26]
         cbw
         sub     dx, ax
-        mov     ax, [bp-204]
-        add     ax, dx
-        mov     [bp+52], ax
+        add     dx, [bp-204]
+        mov     [bp+52], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1077,9 +953,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+27]
         cbw
         sub     dx, ax
-        mov     ax, [bp-202]
-        add     ax, dx
-        mov     [bp+54], ax
+        add     dx, [bp-202]
+        mov     [bp+54], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1089,9 +964,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+28]
         cbw
         sub     dx, ax
-        mov     ax, [bp-200]
-        add     ax, dx
-        mov     [bp+56], ax
+        add     dx, [bp-200]
+        mov     [bp+56], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1101,9 +975,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+29]
         cbw
         sub     dx, ax
-        mov     ax, [bp-198]
-        add     ax, dx
-        mov     [bp+58], ax
+        add     dx, [bp-198]
+        mov     [bp+58], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1113,9 +986,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+30]
         cbw
         sub     dx, ax
-        mov     ax, [bp-196]
-        add     ax, dx
-        mov     [bp+60], ax
+        add     dx, [bp-196]
+        mov     [bp+60], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1125,9 +997,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+31]
         cbw
         sub     dx, ax
-        mov     ax, [bp-194]
-        add     ax, dx
-        mov     [bp+62], ax
+        add     dx, [bp-194]
+        mov     [bp+62], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1137,9 +1008,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+32]
         cbw
         sub     dx, ax
-        mov     ax, [bp-192]
-        add     ax, dx
-        mov     [bp+64], ax
+        add     dx, [bp-192]
+        mov     [bp+64], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1149,9 +1019,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+33]
         cbw
         sub     dx, ax
-        mov     ax, [bp-190]
-        add     ax, dx
-        mov     [bp+66], ax
+        add     dx, [bp-190]
+        mov     [bp+66], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1161,9 +1030,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+34]
         cbw
         sub     dx, ax
-        mov     ax, [bp-188]
-        add     ax, dx
-        mov     [bp+68], ax
+        add     dx, [bp-188]
+        mov     [bp+68], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1173,9 +1041,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+35]
         cbw
         sub     dx, ax
-        mov     ax, [bp-186]
-        add     ax, dx
-        mov     [bp+70], ax
+        add     dx, [bp-186]
+        mov     [bp+70], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1185,9 +1052,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+36]
         cbw
         sub     dx, ax
-        mov     ax, [bp-184]
-        add     ax, dx
-        mov     [bp+72], ax
+        add     dx, [bp-184]
+        mov     [bp+72], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1197,9 +1063,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+37]
         cbw
         sub     dx, ax
-        mov     ax, [bp-182]
-        add     ax, dx
-        mov     [bp+74], ax
+        add     dx, [bp-182]
+        mov     [bp+74], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1209,9 +1074,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+38]
         cbw
         sub     dx, ax
-        mov     ax, [bp-180]
-        add     ax, dx
-        mov     [bp+76], ax
+        add     dx, [bp-180]
+        mov     [bp+76], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1221,9 +1085,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+39]
         cbw
         sub     dx, ax
-        mov     ax, [bp-178]
-        add     ax, dx
-        mov     [bp+78], ax
+        add     dx, [bp-178]
+        mov     [bp+78], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1233,9 +1096,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+40]
         cbw
         sub     dx, ax
-        mov     ax, [bp-176]
-        add     ax, dx
-        mov     [bp+80], ax
+        add     dx, [bp-176]
+        mov     [bp+80], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1245,9 +1107,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+41]
         cbw
         sub     dx, ax
-        mov     ax, [bp-174]
-        add     ax, dx
-        mov     [bp+82], ax
+        add     dx, [bp-174]
+        mov     [bp+82], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1257,9 +1118,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+42]
         cbw
         sub     dx, ax
-        mov     ax, [bp-172]
-        add     ax, dx
-        mov     [bp+84], ax
+        add     dx, [bp-172]
+        mov     [bp+84], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1269,9 +1129,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+43]
         cbw
         sub     dx, ax
-        mov     ax, [bp-170]
-        add     ax, dx
-        mov     [bp+86], ax
+        add     dx, [bp-170]
+        mov     [bp+86], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1281,9 +1140,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+44]
         cbw
         sub     dx, ax
-        mov     ax, [bp-168]
-        add     ax, dx
-        mov     [bp+88], ax
+        add     dx, [bp-168]
+        mov     [bp+88], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1293,9 +1151,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+45]
         cbw
         sub     dx, ax
-        mov     ax, [bp-166]
-        add     ax, dx
-        mov     [bp+90], ax
+        add     dx, [bp-166]
+        mov     [bp+90], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1305,9 +1162,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+46]
         cbw
         sub     dx, ax
-        mov     ax, [bp-164]
-        add     ax, dx
-        mov     [bp+92], ax
+        add     dx, [bp-164]
+        mov     [bp+92], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1317,9 +1173,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+47]
         cbw
         sub     dx, ax
-        mov     ax, [bp-162]
-        add     ax, dx
-        mov     [bp+94], ax
+        add     dx, [bp-162]
+        mov     [bp+94], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1329,9 +1184,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+48]
         cbw
         sub     dx, ax
-        mov     ax, [bp-160]
-        add     ax, dx
-        mov     [bp+96], ax
+        add     dx, [bp-160]
+        mov     [bp+96], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1341,9 +1195,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+49]
         cbw
         sub     dx, ax
-        mov     ax, [bp-158]
-        add     ax, dx
-        mov     [bp+98], ax
+        add     dx, [bp-158]
+        mov     [bp+98], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1353,9 +1206,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+50]
         cbw
         sub     dx, ax
-        mov     ax, [bp-156]
-        add     ax, dx
-        mov     [bp+100], ax
+        add     dx, [bp-156]
+        mov     [bp+100], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1365,9 +1217,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+51]
         cbw
         sub     dx, ax
-        mov     ax, [bp-154]
-        add     ax, dx
-        mov     [bp+102], ax
+        add     dx, [bp-154]
+        mov     [bp+102], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1377,9 +1228,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+52]
         cbw
         sub     dx, ax
-        mov     ax, [bp-152]
-        add     ax, dx
-        mov     [bp+104], ax
+        add     dx, [bp-152]
+        mov     [bp+104], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1389,9 +1239,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+53]
         cbw
         sub     dx, ax
-        mov     ax, [bp-150]
-        add     ax, dx
-        mov     [bp+106], ax
+        add     dx, [bp-150]
+        mov     [bp+106], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1401,9 +1250,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+54]
         cbw
         sub     dx, ax
-        mov     ax, [bp-148]
-        add     ax, dx
-        mov     [bp+108], ax
+        add     dx, [bp-148]
+        mov     [bp+108], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1413,9 +1261,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+55]
         cbw
         sub     dx, ax
-        mov     ax, [bp-146]
-        add     ax, dx
-        mov     [bp+110], ax
+        add     dx, [bp-146]
+        mov     [bp+110], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1425,9 +1272,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+56]
         cbw
         sub     dx, ax
-        mov     ax, [bp-144]
-        add     ax, dx
-        mov     [bp+112], ax
+        add     dx, [bp-144]
+        mov     [bp+112], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1437,9 +1283,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+57]
         cbw
         sub     dx, ax
-        mov     ax, [bp-142]
-        add     ax, dx
-        mov     [bp+114], ax
+        add     dx, [bp-142]
+        mov     [bp+114], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1449,9 +1294,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+58]
         cbw
         sub     dx, ax
-        mov     ax, [bp-140]
-        add     ax, dx
-        mov     [bp+116], ax
+        add     dx, [bp-140]
+        mov     [bp+116], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1461,9 +1305,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+59]
         cbw
         sub     dx, ax
-        mov     ax, [bp-138]
-        add     ax, dx
-        mov     [bp+118], ax
+        add     dx, [bp-138]
+        mov     [bp+118], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1473,9 +1316,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+60]
         cbw
         sub     dx, ax
-        mov     ax, [bp-136]
-        add     ax, dx
-        mov     [bp+120], ax
+        add     dx, [bp-136]
+        mov     [bp+120], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1485,9 +1327,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+61]
         cbw
         sub     dx, ax
-        mov     ax, [bp-134]
-        add     ax, dx
-        mov     [bp+122], ax
+        add     dx, [bp-134]
+        mov     [bp+122], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1497,9 +1338,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+62]
         cbw
         sub     dx, ax
-        mov     ax, [bp-132]
-        add     ax, dx
-        mov     [bp+124], ax
+        add     dx, [bp-132]
+        mov     [bp+124], dx
         lodsb
         cbw
         mov     dx, ax
@@ -1509,9 +1349,8 @@ nn_make_cap_ PROC FAR
         mov     al, [di+63]
         cbw
         sub     dx, ax
-        mov     ax, [bp-130]
-        add     ax, dx
-        mov     [bp+126], ax
+        add     dx, [bp-130]
+        mov     [bp+126], dx
         pop     ds
         pop     di
         pop     si
@@ -1527,12 +1366,12 @@ nn_make_cap_ ENDP
 ; act = clamp(acc, 0, 255) and fwd[p][j][act] = (act^2 * w2) >>
 ; NNUE_ACT2_SHIFT (9) (the squared product is pre-shifted so every entry
 ; fits i16 - max 255^2*127>>9 = 16129). Nonpositive terms skip all work.
-; The 255 clamp is branchless: the load uses base+510 and the sign-masked
+; The 255 clamp is branchless: the load uses base+510 and the carry-masked
 ; index offset, so act > 255 (11.7% of live terms) reads the act=255 entry
 ; without a taken branch (see _fwd_body).
 ; Table layout is the shared far array fwd[2][64][256]: fwd[0][j]
 ; base = j*512, fwd[1][j] base = 32768 + j*512 (persp 1 starts at +32768).
-; si:cx = the 32-bit accumulator seeded from the bias; the finish shifts it
+; CX:SI holds the 32-bit sum seeded from the bias. The finish shifts it
 ; right 5 (1.0 = 256 cp). Calling convention: FAR, ax=side.
 ; Preserves bx,bp,si,di,ds; clobbers ax,dx,cx,es.
 ; GENERATED by gen_nnue_batch.py - edit the script, not this block.
@@ -1542,1783 +1381,1567 @@ nn_fwd_eval_ PROC FAR
         push    si
         push    di
         push    ds
+        mov     ah, byte ptr ss:_nn_ply
+        ror     al, 1                   ; ply*256 + side*128
+        mov     bp, OFFSET _nn_acc
+        add     bp, ax
+        xor     al, 128                 ; offset of the other perspective
         mov     bx, OFFSET _nn_acc
-        mov     cx, ss:_nn_ply
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        shl     cx, 1
-        add     bx, cx
-        mov     dx, ax
-        shl     dx, 1
-        shl     dx, 1
-        shl     dx, 1
-        shl     dx, 1
-        shl     dx, 1
-        shl     dx, 1
-        shl     dx, 1
-        mov     bp, bx
-        add     bp, 128
-        sub     bp, dx
-        add     bx, dx
+        add     bx, ax
         mov     ax, SEG _nn_fwd
         mov     ds, ax
         mov     ax, ss:_nn_bias
         cwd
         mov     si, ax
         mov     cx, dx
-; ---- slot 0 ----
-        mov     ax, ss:[bx+0]
+        mov     ax, [bp+0]
         test    ax, ax
         jle     V2DN0_0
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+510]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_0:
-        mov     ax, ss:[bp+0]
-        test    ax, ax
-        jle     V2DN1_0
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+33278]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_0:
-; ---- slot 1 ----
-        mov     ax, ss:[bx+2]
+        mov     ax, [bp+2]
         test    ax, ax
         jle     V2DN0_1
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+1022]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_1:
-        mov     ax, ss:[bp+2]
-        test    ax, ax
-        jle     V2DN1_1
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+33790]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_1:
-; ---- slot 2 ----
-        mov     ax, ss:[bx+4]
+        mov     ax, [bp+4]
         test    ax, ax
         jle     V2DN0_2
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+1534]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_2:
-        mov     ax, ss:[bp+4]
-        test    ax, ax
-        jle     V2DN1_2
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+34302]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_2:
-; ---- slot 3 ----
-        mov     ax, ss:[bx+6]
+        mov     ax, [bp+6]
         test    ax, ax
         jle     V2DN0_3
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+2046]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_3:
-        mov     ax, ss:[bp+6]
-        test    ax, ax
-        jle     V2DN1_3
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+34814]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_3:
-; ---- slot 4 ----
-        mov     ax, ss:[bx+8]
+        mov     ax, [bp+8]
         test    ax, ax
         jle     V2DN0_4
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+2558]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_4:
-        mov     ax, ss:[bp+8]
-        test    ax, ax
-        jle     V2DN1_4
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+35326]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_4:
-; ---- slot 5 ----
-        mov     ax, ss:[bx+10]
+        mov     ax, [bp+10]
         test    ax, ax
         jle     V2DN0_5
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+3070]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_5:
-        mov     ax, ss:[bp+10]
-        test    ax, ax
-        jle     V2DN1_5
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+35838]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_5:
-; ---- slot 6 ----
-        mov     ax, ss:[bx+12]
+        mov     ax, [bp+12]
         test    ax, ax
         jle     V2DN0_6
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+3582]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_6:
-        mov     ax, ss:[bp+12]
-        test    ax, ax
-        jle     V2DN1_6
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+36350]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_6:
-; ---- slot 7 ----
-        mov     ax, ss:[bx+14]
+        mov     ax, [bp+14]
         test    ax, ax
         jle     V2DN0_7
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+4094]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_7:
-        mov     ax, ss:[bp+14]
-        test    ax, ax
-        jle     V2DN1_7
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+36862]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_7:
-; ---- slot 8 ----
-        mov     ax, ss:[bx+16]
+        mov     ax, [bp+16]
         test    ax, ax
         jle     V2DN0_8
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+4606]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_8:
-        mov     ax, ss:[bp+16]
-        test    ax, ax
-        jle     V2DN1_8
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+37374]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_8:
-; ---- slot 9 ----
-        mov     ax, ss:[bx+18]
+        mov     ax, [bp+18]
         test    ax, ax
         jle     V2DN0_9
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+5118]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_9:
-        mov     ax, ss:[bp+18]
-        test    ax, ax
-        jle     V2DN1_9
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+37886]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_9:
-; ---- slot 10 ----
-        mov     ax, ss:[bx+20]
+        mov     ax, [bp+20]
         test    ax, ax
         jle     V2DN0_10
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+5630]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_10:
-        mov     ax, ss:[bp+20]
-        test    ax, ax
-        jle     V2DN1_10
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+38398]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_10:
-; ---- slot 11 ----
-        mov     ax, ss:[bx+22]
+        mov     ax, [bp+22]
         test    ax, ax
         jle     V2DN0_11
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+6142]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_11:
-        mov     ax, ss:[bp+22]
-        test    ax, ax
-        jle     V2DN1_11
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+38910]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_11:
-; ---- slot 12 ----
-        mov     ax, ss:[bx+24]
+        mov     ax, [bp+24]
         test    ax, ax
         jle     V2DN0_12
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+6654]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_12:
-        mov     ax, ss:[bp+24]
-        test    ax, ax
-        jle     V2DN1_12
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+39422]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_12:
-; ---- slot 13 ----
-        mov     ax, ss:[bx+26]
+        mov     ax, [bp+26]
         test    ax, ax
         jle     V2DN0_13
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+7166]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_13:
-        mov     ax, ss:[bp+26]
-        test    ax, ax
-        jle     V2DN1_13
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+39934]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_13:
-; ---- slot 14 ----
-        mov     ax, ss:[bx+28]
+        mov     ax, [bp+28]
         test    ax, ax
         jle     V2DN0_14
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+7678]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_14:
-        mov     ax, ss:[bp+28]
-        test    ax, ax
-        jle     V2DN1_14
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+40446]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_14:
-; ---- slot 15 ----
-        mov     ax, ss:[bx+30]
+        mov     ax, [bp+30]
         test    ax, ax
         jle     V2DN0_15
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+8190]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_15:
-        mov     ax, ss:[bp+30]
-        test    ax, ax
-        jle     V2DN1_15
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+40958]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_15:
-; ---- slot 16 ----
-        mov     ax, ss:[bx+32]
+        mov     ax, [bp+32]
         test    ax, ax
         jle     V2DN0_16
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+8702]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_16:
-        mov     ax, ss:[bp+32]
-        test    ax, ax
-        jle     V2DN1_16
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+41470]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_16:
-; ---- slot 17 ----
-        mov     ax, ss:[bx+34]
+        mov     ax, [bp+34]
         test    ax, ax
         jle     V2DN0_17
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+9214]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_17:
-        mov     ax, ss:[bp+34]
-        test    ax, ax
-        jle     V2DN1_17
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+41982]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_17:
-; ---- slot 18 ----
-        mov     ax, ss:[bx+36]
+        mov     ax, [bp+36]
         test    ax, ax
         jle     V2DN0_18
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+9726]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_18:
-        mov     ax, ss:[bp+36]
-        test    ax, ax
-        jle     V2DN1_18
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+42494]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_18:
-; ---- slot 19 ----
-        mov     ax, ss:[bx+38]
+        mov     ax, [bp+38]
         test    ax, ax
         jle     V2DN0_19
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+10238]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_19:
-        mov     ax, ss:[bp+38]
-        test    ax, ax
-        jle     V2DN1_19
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+43006]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_19:
-; ---- slot 20 ----
-        mov     ax, ss:[bx+40]
+        mov     ax, [bp+40]
         test    ax, ax
         jle     V2DN0_20
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+10750]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_20:
-        mov     ax, ss:[bp+40]
-        test    ax, ax
-        jle     V2DN1_20
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+43518]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_20:
-; ---- slot 21 ----
-        mov     ax, ss:[bx+42]
+        mov     ax, [bp+42]
         test    ax, ax
         jle     V2DN0_21
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+11262]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_21:
-        mov     ax, ss:[bp+42]
-        test    ax, ax
-        jle     V2DN1_21
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+44030]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_21:
-; ---- slot 22 ----
-        mov     ax, ss:[bx+44]
+        mov     ax, [bp+44]
         test    ax, ax
         jle     V2DN0_22
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+11774]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_22:
-        mov     ax, ss:[bp+44]
-        test    ax, ax
-        jle     V2DN1_22
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+44542]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_22:
-; ---- slot 23 ----
-        mov     ax, ss:[bx+46]
+        mov     ax, [bp+46]
         test    ax, ax
         jle     V2DN0_23
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+12286]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_23:
-        mov     ax, ss:[bp+46]
-        test    ax, ax
-        jle     V2DN1_23
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+45054]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_23:
-; ---- slot 24 ----
-        mov     ax, ss:[bx+48]
+        mov     ax, [bp+48]
         test    ax, ax
         jle     V2DN0_24
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+12798]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_24:
-        mov     ax, ss:[bp+48]
-        test    ax, ax
-        jle     V2DN1_24
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+45566]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_24:
-; ---- slot 25 ----
-        mov     ax, ss:[bx+50]
+        mov     ax, [bp+50]
         test    ax, ax
         jle     V2DN0_25
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+13310]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_25:
-        mov     ax, ss:[bp+50]
-        test    ax, ax
-        jle     V2DN1_25
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+46078]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_25:
-; ---- slot 26 ----
-        mov     ax, ss:[bx+52]
+        mov     ax, [bp+52]
         test    ax, ax
         jle     V2DN0_26
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+13822]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_26:
-        mov     ax, ss:[bp+52]
-        test    ax, ax
-        jle     V2DN1_26
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+46590]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_26:
-; ---- slot 27 ----
-        mov     ax, ss:[bx+54]
+        mov     ax, [bp+54]
         test    ax, ax
         jle     V2DN0_27
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+14334]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_27:
-        mov     ax, ss:[bp+54]
-        test    ax, ax
-        jle     V2DN1_27
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+47102]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_27:
-; ---- slot 28 ----
-        mov     ax, ss:[bx+56]
+        mov     ax, [bp+56]
         test    ax, ax
         jle     V2DN0_28
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+14846]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_28:
-        mov     ax, ss:[bp+56]
-        test    ax, ax
-        jle     V2DN1_28
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+47614]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_28:
-; ---- slot 29 ----
-        mov     ax, ss:[bx+58]
+        mov     ax, [bp+58]
         test    ax, ax
         jle     V2DN0_29
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+15358]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_29:
-        mov     ax, ss:[bp+58]
-        test    ax, ax
-        jle     V2DN1_29
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+48126]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_29:
-; ---- slot 30 ----
-        mov     ax, ss:[bx+60]
+        mov     ax, [bp+60]
         test    ax, ax
         jle     V2DN0_30
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+15870]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_30:
-        mov     ax, ss:[bp+60]
-        test    ax, ax
-        jle     V2DN1_30
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+48638]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_30:
-; ---- slot 31 ----
-        mov     ax, ss:[bx+62]
+        mov     ax, [bp+62]
         test    ax, ax
         jle     V2DN0_31
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+16382]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_31:
-        mov     ax, ss:[bp+62]
-        test    ax, ax
-        jle     V2DN1_31
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+49150]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_31:
-; ---- slot 32 ----
-        mov     ax, ss:[bx+64]
+        mov     ax, [bp+64]
         test    ax, ax
         jle     V2DN0_32
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+16894]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_32:
-        mov     ax, ss:[bp+64]
-        test    ax, ax
-        jle     V2DN1_32
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+49662]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_32:
-; ---- slot 33 ----
-        mov     ax, ss:[bx+66]
+        mov     ax, [bp+66]
         test    ax, ax
         jle     V2DN0_33
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+17406]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_33:
-        mov     ax, ss:[bp+66]
-        test    ax, ax
-        jle     V2DN1_33
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+50174]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_33:
-; ---- slot 34 ----
-        mov     ax, ss:[bx+68]
+        mov     ax, [bp+68]
         test    ax, ax
         jle     V2DN0_34
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+17918]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_34:
-        mov     ax, ss:[bp+68]
-        test    ax, ax
-        jle     V2DN1_34
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+50686]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_34:
-; ---- slot 35 ----
-        mov     ax, ss:[bx+70]
+        mov     ax, [bp+70]
         test    ax, ax
         jle     V2DN0_35
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+18430]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_35:
-        mov     ax, ss:[bp+70]
-        test    ax, ax
-        jle     V2DN1_35
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+51198]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_35:
-; ---- slot 36 ----
-        mov     ax, ss:[bx+72]
+        mov     ax, [bp+72]
         test    ax, ax
         jle     V2DN0_36
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+18942]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_36:
-        mov     ax, ss:[bp+72]
-        test    ax, ax
-        jle     V2DN1_36
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+51710]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_36:
-; ---- slot 37 ----
-        mov     ax, ss:[bx+74]
+        mov     ax, [bp+74]
         test    ax, ax
         jle     V2DN0_37
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+19454]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_37:
-        mov     ax, ss:[bp+74]
-        test    ax, ax
-        jle     V2DN1_37
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+52222]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_37:
-; ---- slot 38 ----
-        mov     ax, ss:[bx+76]
+        mov     ax, [bp+76]
         test    ax, ax
         jle     V2DN0_38
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+19966]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_38:
-        mov     ax, ss:[bp+76]
-        test    ax, ax
-        jle     V2DN1_38
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+52734]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_38:
-; ---- slot 39 ----
-        mov     ax, ss:[bx+78]
+        mov     ax, [bp+78]
         test    ax, ax
         jle     V2DN0_39
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+20478]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_39:
-        mov     ax, ss:[bp+78]
-        test    ax, ax
-        jle     V2DN1_39
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+53246]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_39:
-; ---- slot 40 ----
-        mov     ax, ss:[bx+80]
+        mov     ax, [bp+80]
         test    ax, ax
         jle     V2DN0_40
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+20990]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_40:
-        mov     ax, ss:[bp+80]
-        test    ax, ax
-        jle     V2DN1_40
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+53758]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_40:
-; ---- slot 41 ----
-        mov     ax, ss:[bx+82]
+        mov     ax, [bp+82]
         test    ax, ax
         jle     V2DN0_41
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+21502]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_41:
-        mov     ax, ss:[bp+82]
-        test    ax, ax
-        jle     V2DN1_41
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+54270]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_41:
-; ---- slot 42 ----
-        mov     ax, ss:[bx+84]
+        mov     ax, [bp+84]
         test    ax, ax
         jle     V2DN0_42
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+22014]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_42:
-        mov     ax, ss:[bp+84]
-        test    ax, ax
-        jle     V2DN1_42
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+54782]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_42:
-; ---- slot 43 ----
-        mov     ax, ss:[bx+86]
+        mov     ax, [bp+86]
         test    ax, ax
         jle     V2DN0_43
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+22526]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_43:
-        mov     ax, ss:[bp+86]
-        test    ax, ax
-        jle     V2DN1_43
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+55294]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_43:
-; ---- slot 44 ----
-        mov     ax, ss:[bx+88]
+        mov     ax, [bp+88]
         test    ax, ax
         jle     V2DN0_44
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+23038]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_44:
-        mov     ax, ss:[bp+88]
-        test    ax, ax
-        jle     V2DN1_44
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+55806]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_44:
-; ---- slot 45 ----
-        mov     ax, ss:[bx+90]
+        mov     ax, [bp+90]
         test    ax, ax
         jle     V2DN0_45
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+23550]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_45:
-        mov     ax, ss:[bp+90]
-        test    ax, ax
-        jle     V2DN1_45
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+56318]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_45:
-; ---- slot 46 ----
-        mov     ax, ss:[bx+92]
+        mov     ax, [bp+92]
         test    ax, ax
         jle     V2DN0_46
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+24062]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_46:
-        mov     ax, ss:[bp+92]
-        test    ax, ax
-        jle     V2DN1_46
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+56830]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_46:
-; ---- slot 47 ----
-        mov     ax, ss:[bx+94]
+        mov     ax, [bp+94]
         test    ax, ax
         jle     V2DN0_47
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+24574]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_47:
-        mov     ax, ss:[bp+94]
-        test    ax, ax
-        jle     V2DN1_47
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+57342]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_47:
-; ---- slot 48 ----
-        mov     ax, ss:[bx+96]
+        mov     ax, [bp+96]
         test    ax, ax
         jle     V2DN0_48
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+25086]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_48:
-        mov     ax, ss:[bp+96]
-        test    ax, ax
-        jle     V2DN1_48
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+57854]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_48:
-; ---- slot 49 ----
-        mov     ax, ss:[bx+98]
+        mov     ax, [bp+98]
         test    ax, ax
         jle     V2DN0_49
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+25598]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_49:
-        mov     ax, ss:[bp+98]
-        test    ax, ax
-        jle     V2DN1_49
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+58366]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_49:
-; ---- slot 50 ----
-        mov     ax, ss:[bx+100]
+        mov     ax, [bp+100]
         test    ax, ax
         jle     V2DN0_50
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+26110]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_50:
-        mov     ax, ss:[bp+100]
-        test    ax, ax
-        jle     V2DN1_50
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+58878]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_50:
-; ---- slot 51 ----
-        mov     ax, ss:[bx+102]
+        mov     ax, [bp+102]
         test    ax, ax
         jle     V2DN0_51
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+26622]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_51:
-        mov     ax, ss:[bp+102]
-        test    ax, ax
-        jle     V2DN1_51
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+59390]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_51:
-; ---- slot 52 ----
-        mov     ax, ss:[bx+104]
+        mov     ax, [bp+104]
         test    ax, ax
         jle     V2DN0_52
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+27134]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_52:
-        mov     ax, ss:[bp+104]
-        test    ax, ax
-        jle     V2DN1_52
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+59902]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_52:
-; ---- slot 53 ----
-        mov     ax, ss:[bx+106]
+        mov     ax, [bp+106]
         test    ax, ax
         jle     V2DN0_53
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+27646]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_53:
-        mov     ax, ss:[bp+106]
-        test    ax, ax
-        jle     V2DN1_53
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+60414]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_53:
-; ---- slot 54 ----
-        mov     ax, ss:[bx+108]
+        mov     ax, [bp+108]
         test    ax, ax
         jle     V2DN0_54
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+28158]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_54:
-        mov     ax, ss:[bp+108]
-        test    ax, ax
-        jle     V2DN1_54
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+60926]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_54:
-; ---- slot 55 ----
-        mov     ax, ss:[bx+110]
+        mov     ax, [bp+110]
         test    ax, ax
         jle     V2DN0_55
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+28670]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_55:
-        mov     ax, ss:[bp+110]
-        test    ax, ax
-        jle     V2DN1_55
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+61438]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_55:
-; ---- slot 56 ----
-        mov     ax, ss:[bx+112]
+        mov     ax, [bp+112]
         test    ax, ax
         jle     V2DN0_56
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+29182]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_56:
-        mov     ax, ss:[bp+112]
-        test    ax, ax
-        jle     V2DN1_56
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+61950]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_56:
-; ---- slot 57 ----
-        mov     ax, ss:[bx+114]
+        mov     ax, [bp+114]
         test    ax, ax
         jle     V2DN0_57
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+29694]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_57:
-        mov     ax, ss:[bp+114]
-        test    ax, ax
-        jle     V2DN1_57
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+62462]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_57:
-; ---- slot 58 ----
-        mov     ax, ss:[bx+116]
+        mov     ax, [bp+116]
         test    ax, ax
         jle     V2DN0_58
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+30206]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_58:
-        mov     ax, ss:[bp+116]
-        test    ax, ax
-        jle     V2DN1_58
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+62974]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_58:
-; ---- slot 59 ----
-        mov     ax, ss:[bx+118]
+        mov     ax, [bp+118]
         test    ax, ax
         jle     V2DN0_59
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+30718]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_59:
-        mov     ax, ss:[bp+118]
-        test    ax, ax
-        jle     V2DN1_59
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+63486]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_59:
-; ---- slot 60 ----
-        mov     ax, ss:[bx+120]
+        mov     ax, [bp+120]
         test    ax, ax
         jle     V2DN0_60
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+31230]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_60:
-        mov     ax, ss:[bp+120]
-        test    ax, ax
-        jle     V2DN1_60
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+63998]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_60:
-; ---- slot 61 ----
-        mov     ax, ss:[bx+122]
+        mov     ax, [bp+122]
         test    ax, ax
         jle     V2DN0_61
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+31742]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_61:
-        mov     ax, ss:[bp+122]
-        test    ax, ax
-        jle     V2DN1_61
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+64510]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_61:
-; ---- slot 62 ----
-        mov     ax, ss:[bx+124]
+        mov     ax, [bp+124]
         test    ax, ax
         jle     V2DN0_62
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+32254]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_62:
-        mov     ax, ss:[bp+124]
-        test    ax, ax
-        jle     V2DN1_62
-        sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
-        mov     ax, [di+65022]
-        cwd
-        add     si, ax
-        adc     cx, dx
-V2DN1_62:
-; ---- slot 63 ----
-        mov     ax, ss:[bx+126]
+        mov     ax, [bp+126]
         test    ax, ax
         jle     V2DN0_63
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+32766]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN0_63:
-        mov     ax, ss:[bp+126]
+        mov     bp, bx
+        mov     ax, [bp+0]
+        test    ax, ax
+        jle     V2DN1_0
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+33278]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_0:
+        mov     ax, [bp+2]
+        test    ax, ax
+        jle     V2DN1_1
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+33790]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_1:
+        mov     ax, [bp+4]
+        test    ax, ax
+        jle     V2DN1_2
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+34302]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_2:
+        mov     ax, [bp+6]
+        test    ax, ax
+        jle     V2DN1_3
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+34814]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_3:
+        mov     ax, [bp+8]
+        test    ax, ax
+        jle     V2DN1_4
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+35326]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_4:
+        mov     ax, [bp+10]
+        test    ax, ax
+        jle     V2DN1_5
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+35838]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_5:
+        mov     ax, [bp+12]
+        test    ax, ax
+        jle     V2DN1_6
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+36350]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_6:
+        mov     ax, [bp+14]
+        test    ax, ax
+        jle     V2DN1_7
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+36862]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_7:
+        mov     ax, [bp+16]
+        test    ax, ax
+        jle     V2DN1_8
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+37374]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_8:
+        mov     ax, [bp+18]
+        test    ax, ax
+        jle     V2DN1_9
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+37886]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_9:
+        mov     ax, [bp+20]
+        test    ax, ax
+        jle     V2DN1_10
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+38398]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_10:
+        mov     ax, [bp+22]
+        test    ax, ax
+        jle     V2DN1_11
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+38910]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_11:
+        mov     ax, [bp+24]
+        test    ax, ax
+        jle     V2DN1_12
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+39422]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_12:
+        mov     ax, [bp+26]
+        test    ax, ax
+        jle     V2DN1_13
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+39934]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_13:
+        mov     ax, [bp+28]
+        test    ax, ax
+        jle     V2DN1_14
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+40446]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_14:
+        mov     ax, [bp+30]
+        test    ax, ax
+        jle     V2DN1_15
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+40958]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_15:
+        mov     ax, [bp+32]
+        test    ax, ax
+        jle     V2DN1_16
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+41470]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_16:
+        mov     ax, [bp+34]
+        test    ax, ax
+        jle     V2DN1_17
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+41982]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_17:
+        mov     ax, [bp+36]
+        test    ax, ax
+        jle     V2DN1_18
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+42494]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_18:
+        mov     ax, [bp+38]
+        test    ax, ax
+        jle     V2DN1_19
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+43006]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_19:
+        mov     ax, [bp+40]
+        test    ax, ax
+        jle     V2DN1_20
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+43518]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_20:
+        mov     ax, [bp+42]
+        test    ax, ax
+        jle     V2DN1_21
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+44030]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_21:
+        mov     ax, [bp+44]
+        test    ax, ax
+        jle     V2DN1_22
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+44542]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_22:
+        mov     ax, [bp+46]
+        test    ax, ax
+        jle     V2DN1_23
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+45054]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_23:
+        mov     ax, [bp+48]
+        test    ax, ax
+        jle     V2DN1_24
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+45566]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_24:
+        mov     ax, [bp+50]
+        test    ax, ax
+        jle     V2DN1_25
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+46078]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_25:
+        mov     ax, [bp+52]
+        test    ax, ax
+        jle     V2DN1_26
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+46590]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_26:
+        mov     ax, [bp+54]
+        test    ax, ax
+        jle     V2DN1_27
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+47102]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_27:
+        mov     ax, [bp+56]
+        test    ax, ax
+        jle     V2DN1_28
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+47614]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_28:
+        mov     ax, [bp+58]
+        test    ax, ax
+        jle     V2DN1_29
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+48126]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_29:
+        mov     ax, [bp+60]
+        test    ax, ax
+        jle     V2DN1_30
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+48638]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_30:
+        mov     ax, [bp+62]
+        test    ax, ax
+        jle     V2DN1_31
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+49150]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_31:
+        mov     ax, [bp+64]
+        test    ax, ax
+        jle     V2DN1_32
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+49662]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_32:
+        mov     ax, [bp+66]
+        test    ax, ax
+        jle     V2DN1_33
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+50174]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_33:
+        mov     ax, [bp+68]
+        test    ax, ax
+        jle     V2DN1_34
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+50686]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_34:
+        mov     ax, [bp+70]
+        test    ax, ax
+        jle     V2DN1_35
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+51198]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_35:
+        mov     ax, [bp+72]
+        test    ax, ax
+        jle     V2DN1_36
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+51710]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_36:
+        mov     ax, [bp+74]
+        test    ax, ax
+        jle     V2DN1_37
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+52222]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_37:
+        mov     ax, [bp+76]
+        test    ax, ax
+        jle     V2DN1_38
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+52734]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_38:
+        mov     ax, [bp+78]
+        test    ax, ax
+        jle     V2DN1_39
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+53246]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_39:
+        mov     ax, [bp+80]
+        test    ax, ax
+        jle     V2DN1_40
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+53758]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_40:
+        mov     ax, [bp+82]
+        test    ax, ax
+        jle     V2DN1_41
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+54270]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_41:
+        mov     ax, [bp+84]
+        test    ax, ax
+        jle     V2DN1_42
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+54782]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_42:
+        mov     ax, [bp+86]
+        test    ax, ax
+        jle     V2DN1_43
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+55294]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_43:
+        mov     ax, [bp+88]
+        test    ax, ax
+        jle     V2DN1_44
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+55806]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_44:
+        mov     ax, [bp+90]
+        test    ax, ax
+        jle     V2DN1_45
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+56318]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_45:
+        mov     ax, [bp+92]
+        test    ax, ax
+        jle     V2DN1_46
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+56830]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_46:
+        mov     ax, [bp+94]
+        test    ax, ax
+        jle     V2DN1_47
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+57342]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_47:
+        mov     ax, [bp+96]
+        test    ax, ax
+        jle     V2DN1_48
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+57854]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_48:
+        mov     ax, [bp+98]
+        test    ax, ax
+        jle     V2DN1_49
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+58366]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_49:
+        mov     ax, [bp+100]
+        test    ax, ax
+        jle     V2DN1_50
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+58878]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_50:
+        mov     ax, [bp+102]
+        test    ax, ax
+        jle     V2DN1_51
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+59390]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_51:
+        mov     ax, [bp+104]
+        test    ax, ax
+        jle     V2DN1_52
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+59902]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_52:
+        mov     ax, [bp+106]
+        test    ax, ax
+        jle     V2DN1_53
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+60414]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_53:
+        mov     ax, [bp+108]
+        test    ax, ax
+        jle     V2DN1_54
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+60926]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_54:
+        mov     ax, [bp+110]
+        test    ax, ax
+        jle     V2DN1_55
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+61438]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_55:
+        mov     ax, [bp+112]
+        test    ax, ax
+        jle     V2DN1_56
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+61950]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_56:
+        mov     ax, [bp+114]
+        test    ax, ax
+        jle     V2DN1_57
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+62462]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_57:
+        mov     ax, [bp+116]
+        test    ax, ax
+        jle     V2DN1_58
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+62974]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_58:
+        mov     ax, [bp+118]
+        test    ax, ax
+        jle     V2DN1_59
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+63486]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_59:
+        mov     ax, [bp+120]
+        test    ax, ax
+        jle     V2DN1_60
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+63998]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_60:
+        mov     ax, [bp+122]
+        test    ax, ax
+        jle     V2DN1_61
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+64510]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_61:
+        mov     ax, [bp+124]
+        test    ax, ax
+        jle     V2DN1_62
+        sub     ax, 255
+        sbb     di, di
+        and     di, ax
+        add     di, di
+        mov     ax, [di+65022]
+        cwd
+        add     si, ax
+        adc     cx, dx
+V2DN1_62:
+        mov     ax, [bp+126]
         test    ax, ax
         jle     V2DN1_63
         sub     ax, 255
-        cwd
-        and     ax, dx
-        add     ax, ax
-        mov     di, ax
+        sbb     di, di
+        and     di, ax
+        add     di, di
         mov     ax, [di+65534]
         cwd
         add     si, ax
         adc     cx, dx
 V2DN1_63:
-; --- finish: (si:cx >> NNUE_SCALE_SHIFT) low word (score from stm's POV) ---
-        mov     ax, cx
+; --- finish: (cx:si >> NNUE_SCALE_SHIFT) low word (score from stm's POV) ---
+; Shift the pair left three, then take the middle two bytes (bits 5..20).
+        mov     ax, si
         shl     ax, 1
+        rcl     cx, 1
         shl     ax, 1
+        rcl     cx, 1
         shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        shl     ax, 1
-        mov     dx, si
-        shr     dx, 1
-        shr     dx, 1
-        shr     dx, 1
-        shr     dx, 1
-        shr     dx, 1
-        or      ax, dx
+        rcl     cx, 1
+        mov     al, ah                  ; low 16 bits of (sum >> 5)
+        mov     ah, cl
         pop     ds
         pop     di
         pop     si

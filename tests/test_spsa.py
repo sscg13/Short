@@ -15,16 +15,23 @@ import tempfile
 from pathlib import Path
 
 
-# name, default, minimum, maximum, suggested final perturbation size
-PARAMETERS = (
-    ("RFP_MARGIN", 100, 50, 200, 8),
-    ("NMP_MARGIN", 60, 0, 200, 10),
-    ("SEE_QUIET_MARGIN", 80, 0, 160, 8),
-    ("SEE_CAPTURE_MARGIN", 20, 0, 80, 4),
-    ("ASP_DELTA", 35, 10, 200, 10),
-    ("LMR_BASE_Q8", 192, 0, 384, 16),
-    ("LMR_SCALE_Q8", 128, 64, 192, 6),
-)
+def read_parameters():
+    """Read the source definitions shared by both engine builds."""
+    header = Path(__file__).resolve().parents[1] / "tune.h"
+    parameters = []
+    for line in header.read_text(encoding="utf-8").splitlines():
+        match = re.fullmatch(r"\s*X\(([^)]+)\)\s*\\?", line)
+        if match:
+            name, default, minimum, maximum, step = (
+                field.strip() for field in match.group(1).split(",")
+            )
+            parameters.append((name, int(default), int(minimum), int(maximum), int(step)))
+    if not parameters:
+        raise ValueError("No search tunables found in tune.h")
+    return parameters
+
+
+PARAMETERS = read_parameters()
 DEFAULTS = {name: default for name, default, _, _, _ in PARAMETERS}
 SPIN = re.compile(r'\boption="([A-Za-z0-9_]+) -spin (-?\d+) (-?\d+) (-?\d+)"')
 UCI_OPTION = re.compile(

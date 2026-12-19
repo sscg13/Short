@@ -23,16 +23,10 @@
 ;     flags are one SHR by 12;
 ;   * the perspective/mirror index is folded ONCE into a 1 KB word table,
 ;     nn_cidxw[pm][sq88] = (compact(sq) ^ cm(pm)) * 2, where
-;     pm = perspective | (mirror << 1) and cm = {0, 56, 7, 63}.  A row lookup
-;     is then four instructions and three memory reads:
-;           mov  ax, [bx+di]     ; c2 = nn_cidxw[pm][sq]   (di = 2*sq)
-;           add  ax, poff        ; poff = rowtab + piece*128
-;           mov  di, ax
-;           mov  ax, [di]        ; row
-;   * poff is precomputed only for the three pieces a make can touch (new piece
-;     at 'to', mover at 'from', captured piece).  The black POV's colour swap
-;     (pc ^ 8) is exactly XOR 1024 on poff, so the second perspective costs
-;     nothing extra;
+;     pm = perspective | (mirror << 1) and cm = {0, 56, 7, 63}.
+;   * a feature address is piece*128 + the compact byte offset. Build it
+;     at the lookup instead of spilling six intermediate row pointers.
+;     Only the piece code is colour-swapped. The row table needs no 2 KiB alignment.
 ;   * both plan slots are written through one pointer that advances by 8, so
 ;     there is no per-perspective address multiply.
 ;
@@ -81,88 +75,57 @@ mover_col   EQU     -10
 flags       EQU     -12
 cap_pc      EQU     -14
 cap_sq      EQU     -16
-flip        EQU     -18
-poff_newp0  EQU     -20
-poff_mover0 EQU     -22
-poff_cap0   EQU     -24
-plan_ptr    EQU     -26
-cidx0       EQU     -28
-cidx1       EQU     -30
-ucap        EQU     -32
-pm0         EQU     -34
-pm1         EQU     -36
-poff_newp1  EQU     -38
-poff_mover1 EQU     -40
-poff_cap1   EQU     -42
-FRAME       EQU     48
+pm0         EQU     -18
+pm1         EQU     -20
+FRAME       EQU     20
+
+; BX is the perspective's 256-byte compact-square page. Return the row in AX.
+; Piece codes fit in one byte. Shift (pc << 8) right once for pc * 128.
+FEATURE_ROW MACRO   persp,pcslot,sqslot
+        mov     di, [bp+sqslot]
+        add     di, di
+        mov     ah, byte ptr [bp+pcslot]
+        IF      persp EQ 1
+        xor     ah, 8
+        ENDIF
+        xor     al, al
+        shr     ax, 1
+        add     ax, [bx+di]
+        mov     di, ax
+        mov     ax, ss:_nn_rowtab[di]
+        ENDM
 
 ; ---------------------------------------------------------------------------
 ; One perspective's plan slot.
-;   persp = 0 or 1, selecting: the plan half (8 bytes apart), the cidx page,
-;   the poff triple, the flip bit, the pm word, and the colour swap on poff.
-;   The castle case index counts perspectives from the mover's own side, so
-;   persp 1 complements mover_col.
+;   SI points to this plan. DX holds the flip mask for both calls.
+;   Each page contains 128 words, so the page number goes in BH.
 ; ---------------------------------------------------------------------------
 PLAN    MACRO   persp
         LOCAL   done, castle, nocap, nocap2, ks
-        mov     si, [bp+plan_ptr]
         IF      persp EQ 1
-        add     si, 8
-        ENDIF
-        mov     bx, [bp+cidx0]
-        IF      persp EQ 1
-        mov     bx, [bp+cidx1]
-        ENDIF
-        mov     ax, [bp+flip]
-        IF      persp EQ 1
-        test    ax, 2
+        test    dx, 2
         ELSE
-        test    ax, 1
+        test    dx, 1
         ENDIF
         jnz     done
+        IF      persp EQ 1
+        mov     bh, byte ptr [bp+pm1]
+        ELSE
+        mov     bh, byte ptr [bp+pm0]
+        ENDIF
+        xor     bl, bl
+        add     bx, OFFSET _nn_cidxw
         cmp     word ptr [bp+flags], 6
         je      short castle
 
 ; --- normal move: to_row, from_row, then (optional) cap_row ---------------
-        mov     di, [bp+to]
-        add     di, di
-        mov     ax, [bx+di]
-        IF      persp EQ 1
-        add     ax, [bp+poff_newp1]
-        ELSE
-        add     ax, [bp+poff_newp0]
-        ENDIF
-        mov     di, ax
-        mov     ax, [di]
+        FEATURE_ROW persp,newp,to
         mov     [si+2], ax
-        mov     di, [bp+fr]
-        add     di, di
-        mov     ax, [bx+di]
-        IF      persp EQ 1
-        add     ax, [bp+poff_mover1]
-        ELSE
-        add     ax, [bp+poff_mover0]
-        ENDIF
-        mov     di, ax
-        mov     ax, [di]
+        FEATURE_ROW persp,mover,fr
         mov     [si+4], ax
-        IF      persp EQ 1
-        mov     ax, [bp+poff_cap1]
-        ELSE
-        mov     ax, [bp+poff_cap0]
-        ENDIF
-        test    ax, ax
-        jz      short nocap
-        mov     di, [bp+cap_sq]
-        add     di, di
-        mov     ax, [bx+di]
-        IF      persp EQ 1
-        add     ax, [bp+poff_cap1]
-        ELSE
-        add     ax, [bp+poff_cap0]
-        ENDIF
-        mov     di, ax
-        mov     ax, [di]
+        cmp     word ptr [bp+cap_pc], 0
+        je      short nocap
+        FEATURE_ROW persp,cap_pc,cap_sq
         mov     [si+6], ax
         cmp     ax, -1
         je      short nocap2
@@ -213,7 +176,7 @@ nn_plan_slot_   PROC FAR
         mov     si, ax                  ; si = p->off
         mov     ax, ss
         mov     ds, ax                  ; DS = DGROUP (SS); restored on exit
-        mov     [bp+ucap], cx           ; u->cap
+        mov     [bp+cap_pc], cx           ; u->cap
 
 ; --- move decode ---------------------------------------------------------
         mov     ax, bx
@@ -291,7 +254,7 @@ pl_chkbk:
         je      short pl_flipdone
         mov     dx, 2
 pl_flipdone:
-        mov     [bp+flip], dx
+        ; DX remains live through both plan writes.
 
 ; --- capture target (victim square and piece depend on the mover only) ---
         mov     ax, [bp+flags]
@@ -312,78 +275,20 @@ pl_epw:
         sub     ax, 16
 pl_epsq:
         mov     [bp+cap_sq], ax
-        jmp     short pl_capoff
+        jmp     short pl_write
 pl_noep:
-        mov     ax, [bp+ucap]
-        mov     [bp+cap_pc], ax
         mov     ax, [bp+to]
         mov     [bp+cap_sq], ax
-pl_capoff:
-
-; --- poff = rowtab + piece*128, for both perspectives --------------------
-; (the black POV swaps colours, so its piece is pc ^ 8; that is an index
-;  shift, NOT an xor of the address - the table is not 2 KB aligned)
-        mov     bx, [bp+newp]
-        mov     cl, 7
-        shl     bx, cl
-        add     bx, OFFSET _nn_rowtab
-        mov     [bp+poff_newp0], bx
-        mov     bx, [bp+newp]
-        xor     bx, 8
-        mov     cl, 7
-        shl     bx, cl
-        add     bx, OFFSET _nn_rowtab
-        mov     [bp+poff_newp1], bx
-        mov     bx, [bp+mover]
-        mov     cl, 7
-        shl     bx, cl
-        add     bx, OFFSET _nn_rowtab
-        mov     [bp+poff_mover0], bx
-        mov     bx, [bp+mover]
-        xor     bx, 8
-        mov     cl, 7
-        shl     bx, cl
-        add     bx, OFFSET _nn_rowtab
-        mov     [bp+poff_mover1], bx
-        xor     ax, ax
-        xor     bx, bx
-        mov     dx, [bp+cap_pc]
-        test    dx, dx
-        jz      short pl_nocapoff
-        mov     cl, 7
-        mov     bx, dx
-        shl     bx, cl
-        add     bx, OFFSET _nn_rowtab
-        xor     dx, 8
-        mov     ax, dx
-        shl     ax, cl
-        add     ax, OFFSET _nn_rowtab
-pl_nocapoff:
-        mov     [bp+poff_cap0], bx
-        mov     [bp+poff_cap1], ax
-
-; --- per-perspective compact-square pages and the plan write pointer -----
-        mov     bx, [bp+pm0]
-        mov     cl, 8                   ; pm * 128 words
-        shl     bx, cl
-        add     bx, OFFSET _nn_cidxw
-        mov     [bp+cidx0], bx
-        mov     bx, [bp+pm1]
-        mov     cl, 8
-        shl     bx, cl
-        add     bx, OFFSET _nn_cidxw
-        mov     [bp+cidx1], bx
-        mov     bx, ss:_nn_ply
-        inc     bx
-        mov     cl, 4                   ; sizeof(nn_plan[slot][2])
-        shl     bx, cl
-        add     bx, OFFSET _nn_plan
-        mov     [bp+plan_ptr], bx
-
+pl_write:
+        mov     si, ss:_nn_ply
+        mov     cl, 4                   ; 16 bytes per slot
+        shl     si, cl
+        add     si, OFFSET _nn_plan+16  ; next ply
         PLAN    0
+        add     si, 8
         PLAN    1
 
-        mov     ax, [bp+flip]
+        mov     ax, dx
         mov     sp, bp
         pop     ds
         pop     bx

@@ -94,7 +94,16 @@ typedef struct {
 } Pos;
 
 /* Save the parent signature once; undo must not repeat the far-key walk. */
-typedef struct { i16 cap, castle, ep; Sig sig; } Undo;
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__)
+#define UNDO_HAS_SQUARES
+#endif
+typedef struct {
+    i16 cap, castle, ep;
+    Sig sig;
+#ifdef UNDO_HAS_SQUARES
+    i16 from, to;      /* already decoded during make-move */
+#endif
+} Undo;
 
 /* staged move generator state (see chess.c). One per active search node. */
 typedef struct {
@@ -106,7 +115,7 @@ typedef struct {
     u16 k0, k1;       /* killer moves (0 = none) */
     u16 cm;           /* counter move: refuted the opponent's last move (0 = none) */
     u16 fm;           /* follow-up move: refuted our own move two plies back */
-    i16 caps_only;    /* stop after the captures stage (quiescence) */
+    i16 previous_to;  /* compact destination of the previous move, or -1 */
     i16 defer_losing; /* try killers before selected SEE-losing captures */
     i16 capture_end;  /* start of deferred captures in the active list */
 } MGen;
@@ -183,6 +192,7 @@ extern i32 c_see_probe;     /* board-only check after a failed shallow PVS SEE *
 extern i32 c_tt_probe;      /* transposition-table probe entry */
 extern i32 c_tt_store;      /* transposition-table store entry */
 extern i32 c_tt_eval;       /* eager static-eval store attempts */
+extern i32 c_q_eval_probe;  /* recursive quiescence cache probes */
 extern i32 c_tt_hit;        /* TT probe hits seen by the search */
 extern i32 c_tt_cut;        /* TT cutoffs taken */
 #ifdef PROFILE
@@ -322,8 +332,16 @@ void search_clear_ordering(void);  /* clear killers and quiet history on game/po
    strictly below any stored value so no valid quiet is ever skipped. */
 #define QH_MAX 512
 extern i16 qhist[2][6][64];
-#define CM_BONUS (QH_MAX + 2)     /* ranks the counter move first among quiets */
-#define FM_BONUS (QH_MAX + 1)     /* and the follow-up move second */
+#define REPLY_HIST_MAX 64
+#define REPLY_HIST_SCALE 4
+/* Side to move, opponent's last destination, and the reply destination. */
+#if defined(__WATCOMC__) && defined(__I86__)
+extern i8 _far reply_history[2][64][64];
+#else
+extern i8 reply_history[2][64][64];
+#endif
+#define FM_BONUS (QH_MAX + REPLY_HIST_SCALE * REPLY_HIST_MAX + 1)
+#define CM_BONUS (FM_BONUS + 1)  /* both replies outrank ordinary history */
 /* counter/follow-up ordering: for each previous move (destination in compact
    0..63, moving piece type-1 + 6 for black) the quiet reply that last cut it
    off. `counter_move` is keyed by the opponent's last move, `follow_move` by
@@ -416,6 +434,7 @@ typedef struct {
 void tt_clear(void);                                    /* empty the table */
 void tt_new_search(void);                               /* advance the game-search generation */
 i16 tt_probe(Pos *p, i16 ply, TTData *data);             /* 1 = hit */
+Score tt_recursive_qeval(Pos *p);                      /* cached NNUE eval */
 void tt_store_eval(Pos *p, u16 slot, Score eval);
 void tt_store_slot(Pos *p, u16 slot, u16 move, i16 depth, Score score, i16 flag,
                    i16 ply, Score eval, i16 eval_valid);
@@ -446,6 +465,7 @@ void time_limits_ms(i32 remaining_ms, i16 moves_left, i32 increment_ms,
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms); /* refills periods */
 void vclock_set_limits(i32 soft_ms, i32 hard_ms);
 i16 vclock_soft_hit(void);             /* checked only after a completed depth */
+i16 vclock_soft_retry_stop(void);      /* soft reached with a separate hard cap */
 i16 vclock_budget_hit(void);           /* hard limit; checked during search */
 i32 vclock_elapsed_ms(void);           /* current move's modeled time; does not charge the bank */
 i32 vclock_charge(void);                /* deduct the move's consumed time; returns consumed ms */
@@ -459,10 +479,12 @@ int calcheck(void);                     /* `chess calcheck`: bench 4 then the ga
 void parse_fen(Pos *p, const char *s);
 Score evaluate(Pos *p);
 void zob_init(void);              /* one-time Zobrist key tables (dedicated init) */
+u8 pawn_structure_byte(const Pos *p);
 i16 gen_caps(Pos *p, u16 *list);
 i16 gen_quiets(Pos *p, u16 *list);
 void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm);
-void mgen_init_q(MGen *g, i16 ply, i16 in_check);  /* captures and, if checked, quiet evasions */
+void mgen_init_evasions(MGen *g, i16 ply);
 u16 next_move(Pos *p, MGen *g);
+u16 next_qcapture(Pos *p, MGen *g);
 
 #endif

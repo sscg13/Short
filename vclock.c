@@ -196,12 +196,36 @@ typedef struct { i32 att, ps, gc, gq, gm, mk, nm, rf, ev, rn, rm, tp, ts; } VW;
    (8086), 1,382 -> 907 (80186), i.e. the measured total change divided by the
    call count. rn/rm are untouched: they are the per-node residual, and the
    part of the plan cost they carry is unchanged in kind. */
+/* Saving the decoded undo squares changes board make/undo costs by
+   -2/-45/-56/-8
+   on 80286/8088/8086/80186. */
+/* Comparing encoded move flags changes board make/undo costs by
+   -2/-66/-82/-19
+   on 80286/8088/8086/80186. */
+/* Skipping the castling mask after rights expire changes board make/undo costs by
+   -6/-19/-18/-4
+   on 80286/8088/8086/80186. */
+/* Skipping no-op reply-history updates changes rn/rm by -4/-47/-63/-18 cycles per node
+   on the 80286/8088/8086/80186. */
+/* The ordinary-move Zobrist path changes the shared make/undo charge by
+   -102/-355/-308/-157 cycles on 80286/8088/8086/80186. */
+/* Copying the saved Zobrist signature changes the shared make/undo charge by
+   -15/-34/-50/-7 cycles on 80286/8088/8086/80186. */
+/* Byte occupancy checks save 176 cycles per quiet generation on the 8088. */
+/* LEA destination setup saves 336/56 quiet-generation cycles on the 8088/8086. */
+/* Combining the slider boundary check and loop jump saves 96/176/88/109
+   quiet-generation cycles on 80286/8088/8086/80186. */
+/* Folding the quiet-pawn rank checks saves another 54/144/96/50 cycles. */
+/* Filtering the moving color during the rank sweep saves 594/1072/800/670 cycles. */
 static const VW vw_tab[4] = {
+    /* 2026-12-18. Paired bench 4 builds isolate the NNUE planner, batches
+       and forward pass. Divide each cycle delta by its actual count.
+       nm covers both make and undo. Only the make path changed. */
     /* att ps gc gq gm mk nm rf ev rn rm tp ts: cycles per counted operation */
-    {    656,      0,   4614,  12366, 135646,    950,    520,   2662,   4504,   1905,   2484,    652,    652 }, /* 80286 */
-    {   1970,      0,  12093,  37502, 465065,   3123,   1897,   8696,  15476,   4489,   5494,   2246,   2389 }, /* 8088 */
-    {   1693,      0,  10353,  32474, 413168,   2734,   1636,   7999,  12971,   3474,   4602,   1915,   2011 }, /* 8086 */
-    {   1003,    131,   6170,  18639, 215267,   1507,    907,   4669,   6999,   2776,   3349,   1181,   1228 }, /* 80186 */
+    {    656,      0,   4614,   4599, 135646,    823,    456,   2606,   4043,   1854,   2433,    652,    652 }, /* 80286 */
+    {   1970,      0,  12093,   9677, 465065,   2604,   1468,   8237,  14628,   4393,   5398,   2246,   2389 }, /* 8088 */
+    {   1693,      0,  10353,   8432, 413168,   2220,   1251,   7566,  12464,   3306,   4434,   1915,   2011 }, /* 8086 */
+    {   1003,    131,   6170,   6129, 215267,   1312,    721,   4504,   6542,   2739,   3312,   1181,   1228 }, /* 80186 */
 };
 /* 2026-11-12: counter-move ordering (artifacts/counter-move-2026-11-12/).
    The quiet scorer gained one compare per candidate and mgen_init one indexed
@@ -328,13 +352,17 @@ static const RepCost rep_cost[4] = {
    per scan in CPU table order. The 2026-12-04 DOS attacker scan saves a
    further 738/2515/2323/1140 cycles per step. The 80186 value uses SEE
    markers. The other values use the depth-four whole-search delta.
-   See artifacts/see-king-rays-2026-12-04/REPORT.md. */
+   See artifacts/see-king-rays-2026-12-04/REPORT.md.
+   The DOS bishop early exit changes the scan cost by -7/-48/-25/-14
+   cycles per step and both residual rows by 0/0/0/-2 cycles per node.
+   The DOS rook shortcut changes the scan cost by -4/-38/-19/-10
+   cycles per step and both residual rows by 0/0/0/2 cycles per node. */
 typedef struct { i32 entry, step; } SeeCost;
 static const SeeCost see_cost[4] = {
-    {  419,  1056 }, /* 80286 */
-    { 1290,  3228 }, /* 8088 */
-    { 1053,  2773 }, /* 8086 */
-    {  567,  1991 }, /* 80186 */
+    {  419,  1045 }, /* 80286 */
+    { 1290,  3142 }, /* 8088 */
+    { 1053,  2729 }, /* 8086 */
+    {  567,  1967 }, /* 80186 */
 };
 
 /* Move ordering, split out of the rn/rm residual on 2026-11-09. Steps are the
@@ -354,11 +382,37 @@ static const SeeCost see_cost[4] = {
 typedef struct { i32 cap, qsort, qret, qscore, killer, call; } OrdCost;
 /* The 2026-11-30 geometry lookup lowers killer validation by
    46/494/62/84 cycles per call on the depth-4 search. */
+/* The capture victim simplification changes the comparison costs by
+   -20/-52/-37/-30 cycles on 80286/8088/8086/80186. */
+/* Indexing victim values by move flag changes cycles per scored capture by -56/-269/-245/-119
+   on 80286/8088/8086/80186. */
+/* Indexing by the full victim piece code changes the capture cost by
+   -5/-65/-56/-11
+   on 80286/8088/8086/80186. */
+/* The quiet sort sentinel changes the sort comparison cost by
+   -18/-78/-72/-34
+   on 80286/8088/8086/80186. */
+/* Walking quiet moves and scores with pointers changes sort comparison costs by
+   -12/-39/-33/-14
+   on 80286/8088/8086/80186. */
+/* The 8086 quiet sorter changes sort comparison costs by
+   -14/-25/-24/-21
+   on 80286/8088/8086/80186. */
+/* The DOS board-offset lookup changes capture-score costs by
+   -25/-83/-76/-21
+   on 80286/8088/8086/80186. */
+/* Keeping the DOS quiet-score inputs local changes score costs by
+   -7/-89/-78/-57
+   on 80286/8088/8086/80186. */
+/* The inline DOS capture scorer changes capture-score costs by
+   -3/-46/-79/-28
+   on 80286/8088/8086/80186. */
+/* Byte reads save 9 cycles per 8088 capture comparison. */
 static const OrdCost ord_cost[4] = {
-    {  274,    95,   81,    124,    561,  296 }, /* 80286 */
-    {  899,   313,  267,    408,   1502,  974 }, /* 8088 */
-    {  787,   274,  234,    357,   1685,  853 }, /* 8086 */
-    {  434,   151,  129,    197,    879,  470 }, /* 80186 */
+    {  165,   51,   81,  117,    561,  296 }, /* 80286 */
+    {  375,  171,  267,  319,   1502,  974 }, /* 8088 */
+    {  294,  145,  234,  279,   1685,  853 }, /* 8086 */
+    {  225,   82,  129,  140,    879,  470 }, /* 80186 */
 };
 
 /* Per-probe residuals for board-only LMP and PVS SEE. Attack calls are already
@@ -376,12 +430,20 @@ static const i16 see_probe_adjustment[4] = {
 /* Direct key folds shorten probes. Bound stores reuse the probed slot,
    as eval-only writes already did. Each adjustment is relative to the
    original costs in the CPU table. */
-static const i16 tt_fold_adjustment[4] = {
-    -135, -543, -503, -358     /* 80286, 8088, 8086, 80186 */
+/* Fold and miss-path savings, plus the additional savings on TT hits.
+   Measured by matched DOS probe microbenchmarks on each target. */
+static const i16 tt_probe_adjustment[4] = {
+    -151, -570, -532, -366     /* 80286, 8088, 8086, 80186 */
+};
+static const i16 tt_hit_adjustment[4] = {
+    -54, -252, -218, -123
 };
 static const i16 tt_store_adjustment[4] = {
     -211, -678, -740, -429
 };
+
+/* Lookup and miss bookkeeping for recursive quiescence evals. */
+static const i32 q_eval_probe_cost[4] = { 234, 758, 525, 319 };
 
 static i64 vclock_cyc(void) {
     const VW *w = &vw_tab[vcpu_model];
@@ -395,11 +457,13 @@ static i64 vclock_cyc(void) {
     r += (i64)w->nm  * (c_nn_make + c_nn_undo);
     r += (i64)w->rf  * c_refresh;
     r += (i64)w->ev  * c_nn_eval;
-    r += ((i64)w->tp + tt_fold_adjustment[vcpu_model]) * c_tt_probe;
+    r += ((i64)w->tp + tt_probe_adjustment[vcpu_model]) * c_tt_probe;
+    r += (i64)tt_hit_adjustment[vcpu_model] * c_tt_hit;
     r += ((i64)w->ts + tt_store_adjustment[vcpu_model]) * c_tt_store;
     /* Eager eval-only writes reuse the probed slot; conservatively charge the
        shared result/eval path cost even for a protected collision that exits early. */
     r += (i64)w->ts  * c_tt_eval;
+    r += (i64)q_eval_probe_cost[vcpu_model] * c_q_eval_probe;
     r += (i64)rep_cost[vcpu_model].fixed * (c_anodes + c_qnodes);
     r += (i64)rep_cost[vcpu_model].scan * c_rep_scan;
     r += (i64)rep_cost[vcpu_model].upscan * c_rep_upscan;
@@ -569,15 +633,27 @@ i32 vclock_est_nps(i32 nodes) {
    charge follows the measured savings. The remaining 80186 delta lowers
    both residual rows by 11 cycles per node.
 
+   The extra TT bank changes both residual rows on the new reference tree
+   by 18/75/51/35 cycles per node.
+
+   Reply history with the extra TT bank changes both residual rows
+   by 72/253/228/121 cycles per node.
+
+   The TT capture ProbCut gate changes both residual rows
+   by 5/22/19/14 cycles per node.
+
+   The dedicated quiescence capture picker changes both residual rows
+   by -82/-246/-235/-105 cycles per node.
+
    If the tree changes (bench node total differs) the reference no longer
    applies: re-measure it, do not "fix" the model to match a stale tree. */
-#define VCLOCK_CAL_NODES   27686
+#define VCLOCK_CAL_NODES   26797
 #define VCLOCK_CAL_TOL_PCT 3
 static const i32 vclock_cal_cyc[4] = {
-    19973,  /* 80286 */
-    64541,  /* 8088 */
-    55936,  /* 8086 */
-    31869,  /* 80186 */
+    17682,  /* 80286 */
+    55696,  /* 8088 */
+    47877,  /* 8086 */
+    27668,  /* 80186 */
 };
 static const char *const vclock_cpu_name[4] = {
     "80286", "8088", "8086", "80186"
@@ -658,6 +734,7 @@ void vclock_reset(void) {
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;
+    c_q_eval_probe = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
     c_nm_tt = c_nm_capscan = c_nm_qscan = c_nm_qret = c_nm_killer = c_nm_qsort = 0;
@@ -687,6 +764,10 @@ void vclock_set_limits(i32 soft_ms, i32 hard_ms) {
 /* The soft target never interrupts a partially searched depth. */
 i16 vclock_soft_hit(void) {
     return vsoft_cyc > 0 && vclock_cyc() >= vsoft_cyc;
+}
+
+i16 vclock_soft_retry_stop(void) {
+    return vsoft_cyc < vbudget_cyc && vclock_soft_hit();
 }
 
 /* 1 when the current move has consumed its virtual budget */
@@ -727,20 +808,20 @@ i16 vclock_selftest(void) {
             i32 at_soft = (i32)((vsoft_cyc + unit - 1) / unit);
             i32 at_hard = (i32)((vbudget_cyc + unit - 1) / unit);
             c_qnodes = at_soft - 1;
-            if (vclock_soft_hit() || vclock_budget_hit()) ++failures;
+            if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
             c_qnodes = at_soft;
-            if (!vclock_soft_hit() || vclock_budget_hit()) ++failures;
+            if (!vclock_soft_hit() || !vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
             c_qnodes = at_hard - 1;
-            if (!vclock_soft_hit() || vclock_budget_hit()) ++failures;
+            if (!vclock_soft_hit() || !vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
             c_qnodes = at_hard;
             if (!vclock_budget_hit()) ++failures;
         }
         vclock_set_limits(0, 0);
-        if (vclock_soft_hit() || vclock_budget_hit()) ++failures;
+        if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
         vclock_reset();
         vclock_set_limits(1, 1);
         c_qnodes = 100;
-        if (!vclock_soft_hit() || !vclock_budget_hit()) ++failures;
+        if (!vclock_soft_hit() || vclock_soft_retry_stop() || !vclock_budget_hit()) ++failures;
     }
     vcpu_model = VCPU_80286;
     vcpu_khz = 25000;
@@ -752,7 +833,7 @@ i16 vclock_selftest(void) {
     c_qnodes = 1000;
     spent = vclock_charge();
     if (spent <= 0 || vperiod_ms != bank - spent || vperiod_left != 39) ++failures;
-    if (vclock_soft_hit() || vclock_budget_hit()) ++failures;
+    if (vclock_soft_hit() || vclock_soft_retry_stop() || vclock_budget_hit()) ++failures;
     vclock_limits_ms(&soft, &hard);
     if (soft != (vperiod_ms / 39) / 2 ||
         hard != vperiod_ms / 39 + (vperiod_ms / 39) / 2 + (vperiod_ms / 39) / 4) ++failures;
@@ -791,6 +872,7 @@ void vclock_reset(void) { vtotal_nodes = 0; }
 void vclock_limits_ms(i32 *soft_ms, i32 *hard_ms) { *soft_ms = *hard_ms = 0; }
 void vclock_set_limits(i32 soft_ms, i32 hard_ms) { (void)soft_ms; (void)hard_ms; }
 i16 vclock_soft_hit(void) { return 0; }
+i16 vclock_soft_retry_stop(void) { return 0; }
 i16 vclock_budget_hit(void) { return 0; }
 i32 vclock_elapsed_ms(void) { return 0; }
 i32 vclock_charge(void) { return 0; }

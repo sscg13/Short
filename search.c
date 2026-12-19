@@ -171,8 +171,33 @@ static i16 rep_floor;
 static i16 rep_game = 1;
 static i16 rep_prev_game[MAX_G_SIGS], rep_prev_path[MAX_REP_PATH];
 static void rep_reset(void) {
-    i16 i, j;
     rep_n = 0; rep_floor = 0; rep_game = 1;
+}
+
+/* A bucket uses six signature bits and the game-history parity. Walk
+   each bucket newest first, and confirm the entire signature on a hit. */
+static void rep_prepare_game_buckets(void) {
+    i8 heads[128], links[MAX_G_SIGS];
+    i16 i;
+    memset(heads, -1, sizeof heads);
+    for (i = 0; i < g_sigs_n; ++i) {
+        i16 bucket = ((u8)g_sigs[i] & 126) | (i & 1);
+        i16 j = heads[bucket];
+        links[i] = (i8)j;
+        heads[bucket] = (i8)i;
+        while (j >= 0 && g_sigs[j] != g_sigs[i])
+            j = links[j];
+        rep_prev_game[i] = j;
+    }
+}
+
+/* The played history is fixed across all depths and aspiration retries. */
+static void rep_prepare_game(void) {
+    i16 i, j;
+    if (g_sigs_n >= 16) {
+        rep_prepare_game_buckets();
+        return;
+    }
     for (i = 0; i < g_sigs_n; ++i) {
         rep_prev_game[i] = -1;
         for (j = i - 2; j >= 0; j -= 2)
@@ -259,6 +284,11 @@ static i16 pv_len[MAXPLY + 1];
 static u16 killers[MAXPLY][2];          /* two killer moves per ply (quiet only) */
 
 i16 qhist[2][6][64];   /* quiet-history: side, piece-type-1, to-square-compact */
+#if defined(__WATCOMC__) && defined(__I86__)
+i8 _far reply_history[2][64][64];
+#else
+i8 reply_history[2][64][64];
+#endif
 
 /* counter/follow-up ordering: the quiet reply that last cut off a move.
    `counter_move` is keyed by the opponent's last move, `follow_move` by our own
@@ -269,12 +299,21 @@ u16 follow_move[64][12];
 static u16 path_move[MAXPLY];
 static i16 path_pc[MAXPLY];
 
-/* A new game/position must not inherit ordering learned in earlier games. */
+#define RFP_PAWN_CORRECTION_MAX 32
+#if defined(__WATCOMC__) && defined(__I86__)
+static u8 _far rfp_pawn_correction[2][256];
+#else
+static u8 rfp_pawn_correction[2][256];
+#endif
+
+/* A new game/position must not inherit search history from earlier games. */
 void search_clear_ordering(void) {
     memset(killers, 0, sizeof killers);
     memset(qhist, 0, sizeof qhist);
+    memset(reply_history, 0, sizeof reply_history);
     memset(counter_move, 0, sizeof counter_move);
     memset(follow_move, 0, sizeof follow_move);
+    memset(rfp_pawn_correction, 0, sizeof rfp_pawn_correction);
 }
 
 #if defined(__WATCOMC__) && QH_MAX == 512
@@ -300,14 +339,63 @@ static i16 qhist_decay(i16 previous, i16 weight) {
 }
 #endif
 
-/* Larger updates displace more of the earlier quiet-history evidence. */
-static void qhist_update(i16 side, i16 pc, u16 m, i16 delta) {
-    i16 *h = &qhist[side][TY(pc) - 1][(m >> 6) & 0x3F];
-    i16 v = *h, weight;
-    if (delta >  QH_MAX) delta =  QH_MAX;
-    if (delta < -QH_MAX) delta = -QH_MAX;
-    weight = delta < 0 ? (i16)-delta : delta;
+#if defined(__WATCOMC__) && !defined(__386__) && REPLY_HIST_MAX == 64
+/* Bias negative products for C's rounding. A two-bit left shift puts
+   the quotient's low byte in AH for the final byte subtraction. */
+static i8 reply_history_update(i8 previous, i8 delta, i8 weight);
+#pragma aux reply_history_update = \
+    "add bl,al" \
+    "imul dl" \
+    "cwd" \
+    "and dx,63" \
+    "add ax,dx" \
+    "shl ax,1" \
+    "shl ax,1" \
+    "sub bl,ah" \
+    parm [al] [bl] [dl] value [bl] modify exact [ax bx dx]
+#else
+static i8 reply_history_update(i8 previous, i8 delta, i8 weight) {
+    return (i8)(previous + delta - previous * weight / REPLY_HIST_MAX);
+}
+#endif
+
+/* The history update clamps depth squared to QH_MAX. The table covers
+   depths before saturation at 23 with the default history range. */
+#if QH_MAX == 512
+static const i16 qhist_depth_weight[23] = {
+    0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121,
+    144, 169, 196, 225, 256, 289, 324, 361, 400, 441, 484
+};
+#define QH_DEPTH_WEIGHT(d) ((d) < 23 ? qhist_depth_weight[d] : QH_MAX)
+#else
+#define QH_DEPTH_WEIGHT(d) ((d) * (d) < QH_MAX ? (d) * (d) : QH_MAX)
+#endif
+
+/* A negative depth penalizes a failed quiet. Scale the magnitude once
+   for each history, then apply the same sign to both updates. */
+static void qhist_update(i16 side, i16 pc, u16 m, i16 signed_depth, i16 previous_to) {
+    i16 to = (m >> 6) & 0x3F;
+#if defined(__WATCOMC__) && defined(__I86__)
+    /* White codes 1..6 and black codes 9..14 fill twelve history rows.
+       Remove the gap before addressing the whole near array by bytes. */
+    u16 row = (u16)(pc - 1 - (side << 1));
+    i16 __near *h = (i16 __near *)((u8 __near *)&qhist + (row << 7) + (to << 1));
+#else
+    i16 *h = &qhist[side][TY(pc) - 1][to];
+#endif
+    i16 v = *h;
+    i16 depth = signed_depth < 0 ? -signed_depth : signed_depth;
+    i16 weight = QH_DEPTH_WEIGHT(depth);
+    i16 delta = signed_depth < 0 ? -weight : weight;
     *h = (i16)(v + delta - qhist_decay(v, weight));
+    /* A sub-scale update rounds to zero in the byte history. */
+    if (previous_to >= 0 && weight >= REPLY_HIST_SCALE) {
+        i8 *reply = &reply_history[side][previous_to][to];
+        weight = (i16)((u16)weight / REPLY_HIST_SCALE);
+        if (weight > REPLY_HIST_MAX) weight = REPLY_HIST_MAX;
+        delta = signed_depth < 0 ? -weight : weight;
+        *reply = reply_history_update(*reply, (i8)delta, (i8)weight);
+    }
 }
 
 #define MAX_QDEPTH 8    /* longest capture chain past the search leaf; guards against
@@ -355,6 +443,12 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
                             winning; the slack keeps the bench tree identical to
                             the reference everywhere except pos 4 */
 
+/* A TT capture can skip full depth after a reduced scout clears beta
+   by this margin. The TT bounds also have to support the scout. */
+#define PROBCUT_DEPTH 5
+#define PROBCUT_REDUCTION 3
+#define PROBCUT_MARGIN 120
+
 /* late move reduction. Default reduction comes from the log formula
    R = int(0.75 + ln(d)*ln(m)/2) (the Stockfish-shaped log curve), generated
    ONCE at startup by lmr_build() into lmr_tab from Q12 fixed-point ln seeds
@@ -389,7 +483,7 @@ static i32 st_pvs_tries, st_pvs_prunes, st_pvs_checks_kept;
    counts in move_count, so the LMR table behind it sees the same move numbers
    it would have seen anyway. */
 #define LMP_DEPTH 3
-static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 12, 20 };
+static const u8 lmp_moves[LMP_DEPTH + 1] = { 0, 6, 7, 20 };
 
 /* An ordinary move can uncover a ray from its source or attack from its
    destination. The geometry deliberately ignores intervening pieces. */
@@ -417,21 +511,76 @@ static const u8 check_square[64] = {
 #define CHECK_FROM(move) check_square[(move) & 0x3F]
 #define CHECK_TO(move) check_square[((move) >> 6) & 0x3F]
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_KING_RAY)
+#define ASM_KING_RAY 1
+/* Keep the byte offset and stride in registers while scanning the word board. */
+static i16 king_ray_scan_asm(const i16 *board, i16 king, i16 stride, i16 by);
+#pragma aux king_ray_scan_asm = \
+    "mov es,dx" \
+    "shl si,1" \
+    "king_ray_step:" \
+    "add si,di" \
+    "test si,0110h" \
+    "jnz king_ray_miss" \
+    "mov ax,es:[bx+si]" \
+    "or ax,ax" \
+    "jz king_ray_step" \
+    "shl cx,1" \
+    "shl cx,1" \
+    "shl cx,1" \
+    "xor ax,cx" \
+    "and ax,0fh" \
+    "cmp ax,5" \
+    "je king_ray_hit" \
+    "cmp ax,3" \
+    "jb king_ray_miss" \
+    "cmp ax,4" \
+    "ja king_ray_miss" \
+    "test di,di" \
+    "jns king_ray_positive" \
+    "neg di" \
+    "king_ray_positive:" \
+    "cmp di,2" \
+    "je king_ray_straight" \
+    "cmp di,32" \
+    "je king_ray_straight" \
+    "cmp ax,3" \
+    "jmp king_ray_result" \
+    "king_ray_straight:" \
+    "cmp ax,4" \
+    "king_ray_result:" \
+    "jne king_ray_miss" \
+    "king_ray_hit:" \
+    "mov ax,1" \
+    "jmp king_ray_done" \
+    "king_ray_miss:" \
+    "xor ax,ax" \
+    "king_ray_done:" \
+    parm [bx dx] [si] [di] [cx] value [ax] modify exact [ax cx si di es]
+#endif
+
 /* With the king initially safe, an ordinary non-king move can only expose
    an attack along the ray through its source square. */
 static i16 king_ray_attacked(Pos *p, i16 king, i16 stride, i16 by) {
-    const u8 *board_bytes = (const u8 *)&p->board;
-    i16 offset;
     /* Diagnostic FENs can omit the king. Keep the general detector there. */
     if (king & 0x88) return is_attacked(p, king, by);
-    for (offset = 2 * king + stride; !(offset & 0x110); offset += stride) {
-        i16 pc = *(const i16 *)(board_bytes + offset);
-        if (pc) {
-            i16 slider = (stride == 2 || stride == -2 || stride == 32 || stride == -32) ? 4 : 3;
-            return CO(pc) == (by << 3) && (TY(pc) == 5 || TY(pc) == slider);
+#ifdef ASM_KING_RAY
+    return king_ray_scan_asm(p->board, king, stride, by);
+#else
+    {
+        const u8 *board_bytes = (const u8 *)&p->board;
+        i16 offset;
+        for (offset = 2 * king + stride; !(offset & 0x110); offset += stride) {
+            i16 pc = *(const i16 *)(board_bytes + offset);
+            if (pc) {
+                i16 slider = (stride == 2 || stride == -2 || stride == 32 || stride == -32) ? 4 : 3;
+                return CO(pc) == (by << 3) && (TY(pc) == 5 || TY(pc) == slider);
+            }
         }
+        return 0;
     }
-    return 0;
+#endif
 }
 
 /* Both kings enter this probe out of check.
@@ -536,23 +685,22 @@ static Score root_score[256];
 static i16 root_n;
 static i32 root_attempt_start, root_move_start, root_best_effort;
 
-/* selection sort the root moves by last iteration's score (best first) */
+/* Sort by the last search's scores, retaining the previous order on ties. */
 static void sort_root(void) {
-    i16 i, j, best;
-    /* Selection sort would make no swaps in an already ordered list. */
-    for (i = 1; i < root_n; i++)
-        if (root_score[i] > root_score[i - 1]) break;
-    if (i >= root_n) return;
-
-    for (i = 0; i < root_n - 1; i++) {
-        best = i;
-        for (j = i + 1; j < root_n; j++)
-            if (root_score[j] > root_score[best]) best = j;
-        if (best != i) {
-            u16 tm = root_m[i]; Score ts = root_score[i];
-            root_m[i] = root_m[best]; root_m[best] = tm;
-            root_score[i] = root_score[best]; root_score[best] = ts;
-        }
+    i16 i;
+    for (i = 1; i < root_n; i++) {
+        i16 j = i;
+        Score score = root_score[i];
+        u16 move;
+        if (score <= root_score[i - 1]) continue;
+        move = root_m[i];
+        do {
+            root_m[j] = root_m[j - 1];
+            root_score[j] = root_score[j - 1];
+            --j;
+        } while (j > 0 && score > root_score[j - 1]);
+        root_m[j] = move;
+        root_score[j] = score;
     }
 }
 
@@ -625,18 +773,24 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
     us = p->side;
     in_check = check_possible && is_attacked(p, p->ks[us], us ^ 1);
     if (!in_check) {
-        Score stand = evaluate(p);
+        Score stand = qd < MAX_QDEPTH && nnue_active && nnue_enabled
+                     ? tt_recursive_qeval(p) : evaluate(p);
         /* Return the fail-soft cutoff before initializing the move-loop best. */
         if (stand >= beta) return stand;
         best = stand > -INF ? stand : -INF;
         if (stand > alpha) alpha = stand;
-    } else best = -INF;
 
-    mgen_init_q(&mg, ply, in_check);
+        mg.list = movebuf[ply];
+        mg.n = gen_caps(p, mg.list);
+        mg.idx = 0;
+    } else {
+        best = -INF;
+        mgen_init_evasions(&mg, ply);
+    }
 
     /* With no TT move or killers, the picker only returns moves generated
        for this side. Outside check they are all captures or promotions. */
-    while ((m = next_move(p, &mg)) != 0) {
+    while ((m = in_check ? next_move(p, &mg) : next_qcapture(p, &mg)) != 0) {
         Undo u;
         i16 from, pc, pt, illegal, child_half, child_check_possible = 1;
         Score score;
@@ -699,6 +853,37 @@ static Score qsearch(Pos *p, Score alpha, Score beta, i16 ply, i16 half, i16 qd,
    parent's child expectation. Cut and all currently share every pruning gate. */
 typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 
+static i16 singular_extension_active;
+static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 half,
+                      NodeType node_type);
+
+/* Search each legal alternative at reduced depth. The current position
+   stays on the repetition path and only its children access the TT. */
+static i16 singular_fail_low(Pos *p, u16 excluded, Score target, i16 depth,
+                             i16 ply, i16 half) {
+    u16 *moves = movebuf[ply];
+    i16 side = p->side, count = gen_moves(p, moves), i;
+    for (i = 0; i < count; i++) {
+        u16 m = moves[i];
+        if (m != excluded) {
+            Undo u;
+            i16 from = mfrom(m), pc = p->board[from];
+            Score score = -INF;
+            do_make_mover(p, m, from, pc, &u);
+            if (!is_attacked(p, p->ks[side], side ^ 1)) {
+                i16 child_half = TY(pc) == 1 || u.cap != EMPTY ? 0 : half + 1;
+                path_move[ply] = m;
+                path_pc[ply] = pc;
+                score = -alphabeta(p, depth - 1, -target, 1 - target,
+                                   ply + 1, child_half, NODE_CUT);
+            }
+            undo_move(p, m, &u);
+            if (stop_now || score >= target) return 0;
+        }
+    }
+    return 1;
+}
+
 /* At ply zero, callers supply root_m/root_score and use NODE_PV. Root moves
    retain the previous pass's order; descendants use the staged move picker.
    The root is always a PV node (all 4 call sites pass NODE_PV), so node_type
@@ -707,7 +892,7 @@ typedef enum { NODE_PV, NODE_CUT, NODE_ALL } NodeType;
 static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 half,
                       NodeType node_type) {
     MGen mg;
-    u16 m, ttm = 0, bestmove = 0;
+    u16 m, ttm = 0, bestmove = 0, singular_move = 0;
     Score best = -INF, original_alpha = alpha;
     i16 us, legal = 0, in_check, move_count = 0, upcoming = 0, root_index = 0;
     NodeType child_type;     /* non-PV child expectation: PV scouts also expect cut */
@@ -836,6 +1021,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
        and shared by the two stages below. */
     if (!in_check && node_type != NODE_PV) {
         Score eval;
+        i16 rfp_margin;
         if (!tt.eval_valid) {
             tt.eval = evaluate(p);
             tt.eval_valid = 1;
@@ -848,7 +1034,12 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
            true bound). Horizon nodes have already entered qsearch above.
            On a hit, pop this node's rep-path entry (pushed above) before
            returning. */
-        if (eval - depth * RFP_MARGIN >= beta) {
+        rfp_margin = depth * RFP_MARGIN;
+        if (eval - rfp_margin >= beta &&
+            !(depth >= 2 && depth <= 4 && rep_game && !upcoming &&
+              rep_prev_path[rep_n - 1] == -1 &&
+              eval - rfp_margin < beta + RFP_PAWN_CORRECTION_MAX &&
+              eval - rfp_margin < beta + rfp_pawn_correction[p->side][pawn_structure_byte(p)])) {
             i16 differing_bits = eval ^ beta;
             /* Common bits contribute twice to the sum. Arithmetic shift
                gives its floor midpoint without overflowing a word. */
@@ -897,12 +1088,38 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         }
     }
 
+    /* Verify the TT move against the other legal moves before adding one
+       ply. A line may receive this extension at most once. */
+    if (node_type == NODE_PV && ply && ply < 7 && depth >= 6 && !in_check &&
+        !singular_extension_active && ttm && tt.depth >= depth - 2 &&
+        (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
+        tt.score > alpha && tt.score > -MATE + MAXPLY && tt.score < MATE - MAXPLY &&
+        !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        Score target = tt.score - 36 - 2 * depth;
+        if (singular_fail_low(p, ttm, target, depth / 2, ply, half))
+            singular_move = ttm;
+        if (stop_now) { rep_n--; return best; }
+    }
+
+    /* Find a first move before the deeper PV search when the TT has no hint.
+       The shallow search enters this ply itself, so temporarily pop its path. */
+    if (ply && ply < 8 && depth >= 5 && node_type == NODE_PV &&
+        !in_check && !ttm && !upcoming && rep_prev_path[rep_n - 1] == -1) {
+        rep_n--;
+        (void)alphabeta(p, 2, alpha, beta, ply, half, NODE_PV);
+        ttm = pv_len[ply] ? pv[ply][0] : 0;
+        pv_len[ply] = 0;
+        if (stop_now) return best;
+        if (rep_enter(p, half, ply)) return 0;
+    }
+
     if (ply) {
         u16 pm  = path_move[ply - 1];            /* the move that led here */
         u16 pm2 = (ply >= 2) ? path_move[ply - 2] : 0;   /* our move before it */
         mgen_init(&mg, ply, killers[ply][0], killers[ply][1], ttm,
                   pm  ? counter_move[(pm >> 6) & 0x3F][CMI(path_pc[ply - 1])] : 0,
                   pm2 ? follow_move[(pm2 >> 6) & 0x3F][CMI(path_pc[ply - 2])] : 0);
+        if (pm) mg.previous_to = (pm >> 6) & 0x3F;
         mg.defer_losing = node_type == NODE_CUT && !in_check && depth >= 2 &&
                           (mg.k0 || mg.k1);
     }
@@ -945,7 +1162,10 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 #ifdef SEE_TEST
                     ++st_pvs_tries;
 #endif
-                    if (!see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
+                    /* At the frontier, let a quiet killer reach quiescence
+                       even if its static exchange would lose material. */
+                    if (!(depth == 1 && captured == EMPTY && (m == mg.k0 || m == mg.k1)) &&
+                        !see_ge_ordinary(p, pvs_see_threshold[captured != EMPTY][depth],
                                          from, to, pc, captured)) {
                         i16 probe = pruning_probe(p, m, pc, captured);
                         PCOUNT(c_see_probe);
@@ -982,10 +1202,35 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                 child_half = (TY(pc) == 1 || u.cap != EMPTY) ? 0 : half + 1;
                 if (!ply) root_move_start = nodes_search;
                 if (first) {
+                    /* Check a promising TT capture at a higher bound first.
+                       The current TT entry keeps its original search depth. */
+                    if (depth >= PROBCUT_DEPTH && node_type == NODE_CUT && !in_check &&
+                        m == ttm && flags == 0 && u.cap != EMPTY &&
+                        tt.depth >= depth - PROBCUT_REDUCTION &&
+                        (tt.flag == TT_EXACT || tt.flag == TT_LOWER) &&
+                        beta > -MATE + MAXPLY && beta < MATE - MAXPLY - PROBCUT_MARGIN &&
+                        tt.score >= beta + PROBCUT_MARGIN && tt.score < MATE - MAXPLY &&
+                        rep_prev_path[rep_n - 1] == -1) {
+                        Score raised_beta = beta + PROBCUT_MARGIN;
+                        score = -alphabeta(p, depth - 1 - PROBCUT_REDUCTION,
+                                           -raised_beta, 1 - raised_beta,
+                                           ply + 1, child_half, child_type);
+                        if (stop_now || (score >= raised_beta && score < MATE - MAXPLY)) {
+                            undo_move(p, m, &u);
+                            rep_n--;
+                            return stop_now ? best : score - PROBCUT_MARGIN;
+                        }
+                    }
                     /* First move: keep PV, or alternate cut/all. */
                     first = 0;
-                    score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half,
-                                      node_type == NODE_PV ? NODE_PV : child_type);
+                    if (m == singular_move) {
+                        singular_extension_active = 1;
+                        score = -alphabeta(p, depth, -beta, -alpha, ply + 1, child_half, NODE_PV);
+                        singular_extension_active = 0;
+                    } else {
+                        score = -alphabeta(p, depth - 1, -beta, -alpha, ply + 1, child_half,
+                                           node_type == NODE_PV ? NODE_PV : child_type);
+                    }
                 } else {
                     /* PVS: zero-window search; re-search full window only if it beats alpha.
                        score < beta avoids a wasted re-search on an already-proven cutoff.
@@ -1047,14 +1292,18 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                        target) that caused the cutoff gets a depth^2 bonus; the deeper
                        the cutoff, the more reliable the move, so it dominates. */
                     if (ply && !stop_now && flags == 0 && u.cap == EMPTY) {
-                        i16 dd = depth * depth;
-                        if (m != killers[ply][0]) {  /* a move already in killer slot 0 must
-                                                        not be duplicated into slot 1 - the
-                                                        MG_KILLERS stage would return it twice */
+                        /* A prior TT cutoff already orders this move when the
+                           position recurs. Keep two other refutations for this ply. */
+                        if (m != killers[ply][0] &&
+                            !(m == ttm && !in_check && node_type != NODE_PV &&
+                              killers[ply][0] && killers[ply][1] && m != killers[ply][1] &&
+                              tt.depth >= depth - 1 &&
+                              (tt.flag == TT_LOWER || tt.flag == TT_EXACT) &&
+                              tt.score >= beta)) {
                             killers[ply][1] = killers[ply][0];
                             killers[ply][0] = m;
                         }
-                        qhist_update(us, pc, m, dd);
+                        qhist_update(us, pc, m, depth, mg.previous_to);
                         /* Null moves have no reply-ordering slot. */
                         if (path_move[ply - 1])
                             counter_move[(path_move[ply - 1] >> 6) & 0x3F]
@@ -1068,7 +1317,8 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
                     /* A failed quiet at an expected all node tells us little
                        about its ordering in a position with a possible cutoff. */
                     if (!stop_now && flags == 0 && u.cap == EMPTY)
-                        qhist_update(us, pc, m, -(i16)(history_depth * history_depth));
+                        qhist_update(us, pc, m, -history_depth,
+                                     mg.previous_to);
                 }
             } else {
                 undo_move(p, m, &u);
@@ -1089,6 +1339,21 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
         /* Classify against the entry window; alpha has risen during search. */
         i16 flag = (best >= beta) ? TT_LOWER :
                    (best <= original_alpha) ? TT_UPPER : TT_EXACT;
+        /* Learn an overestimate only when the search bound proves its direction. */
+        if (depth >= 2 && depth <= 4 && rep_game && !in_check && !upcoming &&
+            rep_prev_path[rep_n] == -1 && tt.eval_valid && bestmove &&
+            !mfl(bestmove) && p->board[mto(bestmove)] == EMPTY &&
+            tt.eval >= -4096 && tt.eval <= 4096 && best >= -4096 && best <= 4096) {
+            i16 difference = tt.eval - best, sample = -1;
+            if (flag != TT_LOWER && difference >= 64) {
+                sample = difference / 4;
+                if (sample > RFP_PAWN_CORRECTION_MAX) sample = RFP_PAWN_CORRECTION_MAX;
+            } else if (flag != TT_UPPER && difference <= 16) sample = 0;
+            if (sample >= 0) {
+                u8 *entry = &rfp_pawn_correction[p->side][pawn_structure_byte(p)];
+                *entry = (u8)((3 * *entry + sample) >> 2);
+            }
+        }
         tt_store_slot(p, tt.slot, bestmove, depth, best, flag, ply, tt.eval, tt.eval_valid);
     }
     return best;
@@ -1097,6 +1362,7 @@ static Score alphabeta(Pos *p, i16 depth, Score alpha, Score beta, i16 ply, i16 
 void search_root(Pos *p, i16 maxdepth) {
     i16 d, i;
     Score prev = -INF;
+    rep_prepare_game();
     root_n = gen_moves(p, root_m);
     for (i = 0; i < root_n; i++) root_score[i] = 0;
     if (nnue_ensure_default()) { nnue_reset(p); nnue_active = 1; }
@@ -1195,7 +1461,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
 #ifdef DBG_LOG
     i16 completed_depth = 0;        /* read only by the protocol log */
 #endif
-    u16 bestm = 0;
+    u16 bestm = 0, prior_bestm = 0;
     Score prev = -INF;
     i32 cum = 0;                    /* nodes from finished depths; `go nodes`
                                        budgets a move, not a depth */
@@ -1204,6 +1470,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
     time_test_depth = 0;
 #endif
     dbgf("think begin maxdepth=%d deadline=%ld\n", maxdepth, (long)deadline);
+    rep_prepare_game();
     tt_new_search();
     /* Retain quiet ordering across turns while gradually expiring the
        bonuses and penalties learned in earlier positions. */
@@ -1249,6 +1516,16 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
                 /* A new fail-high beats the previous move if that move was
                    searched first in this pass. Keep the proven challenger
                    through another completed fail-high of the same move. */
+                /* A late first pass that confirms the same move for a
+                   third depth can leave the remaining time in the bank. */
+                if (banked && d >= 6 && delta == ASP_DELTA && bm == bestm &&
+                    bestm == prior_bestm && root_m[0] == bestm &&
+                    bsc < MATE - MAXPLY &&
+                    (vtime_mode ? vclock_soft_retry_stop() :
+                     (soft_deadline > 0 && soft_deadline < deadline && search_clock() >= soft_deadline))) {
+                    dbgf("clock: stable fail-high at depth %d\n", d);
+                    goto finish_search;
+                }
                 if (bm != fail_high_move)
                     fail_high_move = bestm && root_m[0] == bestm && bm != bestm ? bm : 0;
                 asp_hi += delta;
@@ -1263,6 +1540,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             break;
         }
         prev = bsc;
+        prior_bestm = bestm;
         bestm = bm;
         cum += nodes_search;
 #ifdef DBG_LOG
@@ -1322,6 +1600,7 @@ u16 think_banked(Pos *p, i16 maxdepth, i16 banked) {
             extra_depth_available = 0;
         }
     }
+finish_search:
     dbgf("think end bestm=%04X stop=%d d=%d\n", (unsigned)bestm, (int)stop_now, completed_depth);
     /* Zero means no depth completed: xb_go already has a legal fallback.
        Do not return a merely pseudo-legal root move after an early timeout. */
@@ -1547,6 +1826,7 @@ int profile(int depth) {
     c_tt_probe = 0;
     c_tt_store = 0;
     c_tt_eval = 0;
+    c_q_eval_probe = 0;
     c_tt_hit = 0;
     c_tt_cut = 0;
     c_see = c_see_step = 0;
@@ -1629,6 +1909,7 @@ int profile(int depth) {
     printf("profile tt_probe=%ld tt_store=%ld tt_eval=%ld tt_hit=%ld tt_cut=%ld\n",
            (long)c_tt_probe, (long)c_tt_store, (long)c_tt_eval,
            (long)c_tt_hit, (long)c_tt_cut);
+    printf("profile q_eval_probe=%ld\n", (long)c_q_eval_probe);
     printf("profile see=%ld see_step=%ld\n", (long)c_see, (long)c_see_step);
     printf("profile lmp=%ld probes=%ld see_probes=%ld\n",
            (long)c_lmp, (long)c_lmp_probe, (long)c_see_probe);

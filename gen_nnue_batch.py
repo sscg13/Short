@@ -31,6 +31,7 @@ N = 64  # hidden width; every element uses byte weight offset +d and acc offset 
 def _move_body():
     """dst[j] = src[j] + w1[to][j] - w1[from][j]; si=to, bx=from, bp=src, di=dst.
 
+    Load the from-row first so AX holds the sum for the store.
     lodsb streams the to-row and stosw writes the child slot: both advance
     their pointer, and neither address register is needed as a base again.
     That is 1 byte instead of 3 for the weight load (no disp8 EA) and 1 byte
@@ -39,14 +40,13 @@ def _move_body():
     lines = []
     for d in range(N):
         lines += [
-            "        lodsb",                       # w1[to_row][d], SI advances
-            "        cbw",
-            "        mov     dx, ax",
             "        mov     al, [bx+%d]" % d,   # w1[from_row][d]
             "        cbw",
-            "        sub     dx, ax",            # to - from
-            "        mov     ax, [bp+%d]" % (2 * d),  # src[j], BP defaults to SS
-            "        add     ax, dx",
+            "        mov     dx, ax",
+            "        lodsb",                       # w1[to_row][d], SI advances
+            "        cbw",
+            "        sub     ax, dx",              # to - from
+            "        add     ax, [bp+%d]" % (2 * d),
             "        stosw",                       # dst[j], DI advances
         ]
     return "\n".join(lines)
@@ -74,19 +74,14 @@ def _cap_body():
             "        mov     al, [di+%d]" % d,  # w1[cap_row][d], default DS
             "        cbw",
             "        sub     dx, ax",            # to - from - cap
-            "        mov     ax, [bp-%d]" % (256 - 2 * d),  # src[j], default SS
-            "        add     ax, dx",
-            "        mov     [bp+%d], ax" % (2 * d),         # dst[j], default SS
+            "        add     dx, [bp-%d]" % (256 - 2 * d),  # src[j], default SS
+            "        mov     [bp+%d], dx" % (2 * d),         # dst[j], default SS
         ]
     return "\n".join(lines)
 
 
 def _shl(reg, times):
     return "\n".join("        shl     %s, 1" % reg for _ in range(times))
-
-
-def _shr(reg, times):
-    return "\n".join("        shr     %s, 1" % reg for _ in range(times))
 
 
 HEADER = (
@@ -113,17 +108,11 @@ HEADER = (
     + "\n"
     + _shl("bx", 6)
     + "\n"
-    "        mov     di, OFFSET _nn_acc\n"
-    "        mov     cx, ss:_nn_ply\n"
-    + _shl("cx", 8)
-    + "\n"
-    "        add     di, cx\n"
-    "        mov     bp, di\n"
-    "        add     di, 256\n"
-    + _shl("ax", 7)
-    + "\n"
+    "        mov     ah, byte ptr ss:_nn_ply\n"
+    "        ror     al, 1                   ; ply*256 + perspective*128\n"
+    "        mov     bp, OFFSET _nn_acc\n"
     "        add     bp, ax\n"
-    "        add     di, ax\n"
+    "        lea     di, [bp+256]\n"
     "        mov     ax, SEG _nn_w1\n"
     "        mov     ds, ax\n"
     "        add     si, OFFSET _nn_w1\n"
@@ -170,14 +159,9 @@ CAP_HEADER = (
     "        mov     di, cx\n"
     + _shl("di", 6)
     + "\n"
-    "        mov     bp, OFFSET _nn_acc\n"
-    "        mov     cx, ss:_nn_ply\n"
-    + _shl("cx", 8)
-    + "\n"
-    "        add     bp, cx\n"
-    "        add     bp, 256\n"
-    + _shl("ax", 7)
-    + "\n"
+    "        mov     ah, byte ptr ss:_nn_ply\n"
+    "        ror     al, 1                   ; ply*256 + perspective*128\n"
+    "        mov     bp, OFFSET _nn_acc+256\n"
     "        add     bp, ax\n"
     "        mov     ax, SEG _nn_w1\n"
     "        mov     ds, ax\n"
@@ -393,36 +377,32 @@ PERSP_FOOTER = (
 # ---------------------------------------------------------------------------
 
 def _fwd_body():
-    """per-slot stm+nstm blocks: acc -> act = clamp(acc,0,255) -> table load.
-    bx=stm acc base, bp=nstm acc base; di = 2*act; fwd[0][j] base = j*512,
-    fwd[1][j] base = 32768 + j*512 (the shared [2][64][256] far array).
+    """Evaluate the moving side first, then the other perspective.
+    BP defaults to SS, so accumulator loads need no segment override.
+    Reordering terms is exact because all products sum within signed i32.
 
-    The clamp is branchless and folds its +255 into the load displacement, which
-    is why the index base is `base + 510`: d = act - 255, `cwd` turns d's sign
-    into dx, `and ax,dx` keeps d only when it is negative, and doubling it gives
-    the offset into `base+510`, i.e. slot[2*act] for act <= 255 and slot[510]
-    (the act=255 entry) for act > 255. act > 255 happens on 11.7% of live terms,
-    so the former `cmp ax,255 / jle` was a taken branch on the other 88.3%; this
-    form costs one extra byte and no branch. Measured (artifacts/fwd-i32-2026-11-10,
-    80186/80286/8088): forward -7.8% / -12.7% / -0.8%, tree unchanged."""
+    Only positive inputs reach the clamp. Subtracting 255 sets carry iff
+    the activation is below 255. SBB forms the mask directly in DI, leaving
+    2*(min(act,255)-255) as an offset from the last word in this table."""
     lines = []
-    for j in range(N):
-        lines.append("; ---- slot %d ----" % j)
-        for reg, tag, base in (("bx", "0", 512 * j), ("bp", "1", 32768 + 512 * j)):
+    for perspective in range(2):
+        if perspective:
+            lines.append("        mov     bp, bx")
+        for j in range(N):
+            base = perspective * 32768 + 512 * j
             lines += [
-                "        mov     ax, ss:[%s+%d]" % (reg, 2 * j),
+                "        mov     ax, [bp+%d]" % (2 * j),
                 "        test    ax, ax",
-                "        jle     V2DN%s_%d" % (tag, j),
+                "        jle     V2DN%d_%d" % (perspective, j),
                 "        sub     ax, 255",
-                "        cwd",
-                "        and     ax, dx",
-                "        add     ax, ax",
-                "        mov     di, ax",
+                "        sbb     di, di",
+                "        and     di, ax",
+                "        add     di, di",
                 "        mov     ax, [di+%d]" % (base + 510),
                 "        cwd",
                 "        add     si, ax",
                 "        adc     cx, dx",
-                "V2DN%s_%d:" % (tag, j),
+                "V2DN%d_%d:" % (perspective, j),
             ]
     return "\n".join(lines)
 
@@ -433,12 +413,12 @@ FWD_HEADER = (
     "; act = clamp(acc, 0, 255) and fwd[p][j][act] = (act^2 * w2) >>\n"
     "; NNUE_ACT2_SHIFT (9) (the squared product is pre-shifted so every entry\n"
     "; fits i16 - max 255^2*127>>9 = 16129). Nonpositive terms skip all work.\n"
-    "; The 255 clamp is branchless: the load uses base+510 and the sign-masked\n"
+    "; The 255 clamp is branchless: the load uses base+510 and the carry-masked\n"
     "; index offset, so act > 255 (11.7% of live terms) reads the act=255 entry\n"
     "; without a taken branch (see _fwd_body).\n"
     "; Table layout is the shared far array fwd[2][64][256]: fwd[0][j]\n"
     "; base = j*512, fwd[1][j] base = 32768 + j*512 (persp 1 starts at +32768).\n"
-    "; si:cx = the 32-bit accumulator seeded from the bias; the finish shifts it\n"
+    "; CX:SI holds the 32-bit sum seeded from the bias. The finish shifts it\n"
     "; right 5 (1.0 = 256 cp). Calling convention: FAR, ax=side.\n"
     "; Preserves bx,bp,si,di,ds; clobbers ax,dx,cx,es.\n"
     "; GENERATED by gen_nnue_batch.py - edit the script, not this block.\n"
@@ -448,18 +428,13 @@ FWD_HEADER = (
     "        push    si\n"
     "        push    di\n"
     "        push    ds\n"
+    "        mov     ah, byte ptr ss:_nn_ply\n"
+    "        ror     al, 1                   ; ply*256 + side*128\n"
+    "        mov     bp, OFFSET _nn_acc\n"
+    "        add     bp, ax\n"
+    "        xor     al, 128                 ; offset of the other perspective\n"
     "        mov     bx, OFFSET _nn_acc\n"
-    "        mov     cx, ss:_nn_ply\n"
-    + _shl("cx", 8)
-    + "\n"
-    "        add     bx, cx\n"
-    "        mov     dx, ax\n"
-    + _shl("dx", 7)
-    + "\n"
-    "        mov     bp, bx\n"
-    "        add     bp, 128\n"
-    "        sub     bp, dx\n"
-    "        add     bx, dx\n"
+    "        add     bx, ax\n"
     "        mov     ax, SEG _nn_fwd\n"
     "        mov     ds, ax\n"
     "        mov     ax, ss:_nn_bias\n"
@@ -469,14 +444,17 @@ FWD_HEADER = (
 )
 
 FWD_FINISH = (
-    "\n; --- finish: (si:cx >> NNUE_SCALE_SHIFT) low word (score from stm's POV) ---\n"
-    "        mov     ax, cx\n"
-    + _shl("ax", 11)
-    + "\n"
-    "        mov     dx, si\n"
-    + _shr("dx", 5)
-    + "\n"
-    "        or      ax, dx\n"
+    "\n; --- finish: (cx:si >> NNUE_SCALE_SHIFT) low word (score from stm's POV) ---\n"
+    "; Shift the pair left three, then take the middle two bytes (bits 5..20).\n"
+    "        mov     ax, si\n"
+    "        shl     ax, 1\n"
+    "        rcl     cx, 1\n"
+    "        shl     ax, 1\n"
+    "        rcl     cx, 1\n"
+    "        shl     ax, 1\n"
+    "        rcl     cx, 1\n"
+    "        mov     al, ah                  ; low 16 bits of (sum >> 5)\n"
+    "        mov     ah, cl\n"
     "        pop     ds\n"
     "        pop     di\n"
     "        pop     si\n"

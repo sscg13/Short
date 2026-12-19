@@ -2,8 +2,16 @@
 
 #include "engine.h"
 
-#ifdef ASM_SEE
+#if defined(ASM_SEE) || defined(ASM_GENQUIETS)
 #include <stddef.h>
+#endif
+#ifdef ASM_GENQUIETS
+typedef char quiet_asm_pos_offsets_must_match[
+    (offsetof(Pos, board) == 0 && offsetof(Pos, side) == 256) ? 1 : -1];
+extern i16 gen_quiet_steps_asm(Pos *p, u16 *list);
+#endif
+
+#ifdef ASM_SEE
 typedef char see_asm_king_offset_must_match[(offsetof(Pos, ks) == 262) ? 1 : -1];
 #endif
 
@@ -26,10 +34,13 @@ u16 movebuf[32][256];
 /* Quiet-ordering scratch: the history score of every candidate in the list
    being sorted. next_move scores a quiet list once and sorts it in full
    before returning its first move, so these scores are dead before any
-   descendant can start a list of its own: one 512-byte row covers the whole
-   search. (The old code re-read the history matrix on every scan, which is
-   what this replaces.) */
-static i16 qscore[256];
+   descendant can start a list of its own. Slot zero is the insertion-sort
+   sentinel. Move i has its score in slot i + 1. */
+#if defined(__WATCOMC__) && defined(__I86__)
+static i16 __near qscore[257];
+#else
+static i16 qscore[257];
+#endif
 
 /* ---- incremental Zobrist (position signature) ----
    Piece-square keys are indexed by [piece][compact square]; compact squares
@@ -85,28 +96,111 @@ void zob_init(void) {
     rep_table_init();
 }
 
+/* This small hash indexes a heuristic table. Position keys stay 64-bit. */
+u8 pawn_structure_byte(const Pos *p) {
+    i16 sq;
+    u8 key = 0;
+    for (sq = 0; sq < 128; sq = (sq + 9) & ~8) {
+        i16 pc = p->board[sq];
+        if (pc == WP || pc == BP) key ^= (u8)zpsq[pc][sq2c(sq)];
+    }
+    return key;
+}
+
 /* ep-square key index: -1 (no ep) -> 64, else compact square */
 #define ZEPI(ep) ((ep) < 0 ? 64 : (i16)sq2c(ep))
+
+enum {
+    MOVE_PROMOTION_Q = MF_PROMO_Q << 12,
+    MOVE_EP = MF_EP << 12,
+    MOVE_CASTLE = MF_CASTLE << 12
+};
+
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_ZOB_ORDINARY)
+#define ASM_ZOB_ORDINARY 1
+/* Accumulate each word of the mover and side keys before touching the
+   signature. For an ordinary capture, also remove the destination victim. */
+static void zob_ordinary_asm(Sig *sig, u16 move, i16 piece, i16 captured);
+#pragma aux zob_ordinary_asm = \
+    "push bp" \
+    "push ds" \
+    "mov bp,di" \
+    "mov ds,dx" \
+    "mov dx,seg zpsq" \
+    "mov es,dx" \
+    "mov si,ax" \
+    "mov di,ax" \
+    "shl si,1" \
+    "shl si,1" \
+    "shl si,1" \
+    "and si,01f8h" \
+    "shr di,1" \
+    "shr di,1" \
+    "shr di,1" \
+    "and di,01f8h" \
+    "mov dh,cl" \
+    "xor dl,dl" \
+    "shl dx,1" \
+    "or si,dx" \
+    "or di,dx" \
+    "mov ax,word ptr es:zpsq[si]" \
+    "xor ax,word ptr es:zpsq[di]" \
+    "xor ax,word ptr ss:zside_delta" \
+    "xor [bx],ax" \
+    "mov ax,word ptr es:zpsq+2[si]" \
+    "xor ax,word ptr es:zpsq+2[di]" \
+    "xor ax,word ptr ss:zside_delta+2" \
+    "xor [bx+2],ax" \
+    "mov ax,word ptr es:zpsq+4[si]" \
+    "xor ax,word ptr es:zpsq+4[di]" \
+    "xor ax,word ptr ss:zside_delta+4" \
+    "xor [bx+4],ax" \
+    "mov ax,word ptr es:zpsq+6[si]" \
+    "xor ax,word ptr es:zpsq+6[di]" \
+    "xor ax,word ptr ss:zside_delta+6" \
+    "xor [bx+6],ax" \
+    "test bp,bp" \
+    "jz zob_ordinary_done" \
+    "and di,01f8h" \
+    "mov dx,bp" \
+    "mov dh,dl" \
+    "xor dl,dl" \
+    "shl dx,1" \
+    "or di,dx" \
+    "mov ax,word ptr es:zpsq[di]" \
+    "xor [bx],ax" \
+    "mov ax,word ptr es:zpsq+2[di]" \
+    "xor [bx+2],ax" \
+    "mov ax,word ptr es:zpsq+4[di]" \
+    "xor [bx+4],ax" \
+    "mov ax,word ptr es:zpsq+6[di]" \
+    "xor [bx+6],ax" \
+    "zob_ordinary_done:" \
+    "pop ds" \
+    "pop bp" \
+    parm [bx dx] [ax] [cx] [di] modify exact [ax dx si di es]
+#endif
 
 /* XOR the move's signature delta into p->sig after board/castle/ep updates,
    before the side flip. post is the piece written at the destination.
    p->castle/ep hold the new values and u the old. Undo restores u->sig. */
 static void zob_apply(Pos *p, u16 m, const Undo *u, i16 post) {
     i16 from_index = m & 0x3F, to_index = (m >> 6) & 0x3F;
-    i16 fl = mfl(m);
+    u16 flags = m & 0xF000U;
     i16 side = p->side;                       /* old side to move (pre-flip) */
-    i16 orig = ispromo(m) ? (side ? BP : WP) : post;
+    i16 orig = flags && flags <= MOVE_PROMOTION_Q ? (side ? BP : WP) : post;
     i16 rf, rt;
 
     p->sig ^= zpsq[orig][from_index];
     p->sig ^= zpsq[post][to_index];
-    if (fl == MF_EP) {
+    if (flags == MOVE_EP) {
         i16 ep_index = (to_index + (side ? 8 : -8)) & 0x3F;
         p->sig ^= zpsq[side ? WP : BP][ep_index];
     } else if (u->cap) {
         p->sig ^= zpsq[u->cap][to_index];
     }
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to_index == sq2c(0x06))      { rf = sq2c(0x07); rt = sq2c(0x05); }
         else if (to_index == sq2c(0x02)) { rf = sq2c(0x00); rt = sq2c(0x03); }
         else if (to_index == sq2c(0x76)) { rf = sq2c(0x77); rt = sq2c(0x75); }
@@ -184,6 +278,26 @@ static void cast_mask_build(void) {
     cast_mask[0x77] = (u8)~4;    /* h8: black kingside  */
 }
 
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(NO_ASM_SIG_COPY)
+/* Copy the four signature words directly between far addresses. The
+   engine keeps the direction flag clear for the assembly move generators. */
+static void copy_position_sig(Sig *destination, const Sig *source);
+#pragma aux copy_position_sig = \
+    "push ds" \
+    "mov es,di" \
+    "mov di,ax" \
+    "mov ds,dx" \
+    "movsw" \
+    "movsw" \
+    "movsw" \
+    "movsw" \
+    "pop ds" \
+    parm [ax di] [si dx] modify exact [si di es]
+#else
+#define copy_position_sig(destination, source) (*(destination) = *(source))
+#endif
+
 void do_make(Pos *p, u16 m, Undo *u) {
     i16 from = mfrom(m);
     do_make_mover(p, m, from, p->board[from], u);
@@ -191,31 +305,36 @@ void do_make(Pos *p, u16 m, Undo *u) {
 
 void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
     i16 to = mto(m);
-    i16 fl = mfl(m);
-    i16 promo = ispromo(m) ? (CO(piece) | (fl + 1)) : 0;
-    i16 post = promo ? promo : piece;
+    u16 flags = m & 0xF000U;
+    i16 post = flags && flags <= MOVE_PROMOTION_Q
+             ? (CO(piece) | ((flags >> 12) + 1)) : piece;
+    i16 castle = p->castle;
 
     PCOUNT(c_make);
 
     u->cap = p->board[to];
-    u->castle = p->castle;
+    u->castle = castle;
     u->ep = p->ep;
-    u->sig = p->sig;
+    copy_position_sig(&u->sig, &p->sig);
+#ifdef UNDO_HAS_SQUARES
+    u->from = from;
+    u->to = to;
+#endif
 
     p->board[to] = post;
     p->board[from] = EMPTY;
 
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to == 0x06)      { p->board[0x05] = WR; p->board[0x07] = EMPTY; }
         else if (to == 0x02) { p->board[0x03] = WR; p->board[0x00] = EMPTY; }
         else if (to == 0x76) { p->board[0x75] = BR; p->board[0x77] = EMPTY; }
         else if (to == 0x72) { p->board[0x73] = BR; p->board[0x70] = EMPTY; }
-    } else if (fl == MF_EP) {
+    } else if (flags == MOVE_EP) {
         if (p->side == 0) p->board[to - 16] = EMPTY;
         else              p->board[to + 16] = EMPTY;
     }
 
-    p->castle &= cast_mask[from] & cast_mask[to];
+    if (castle) p->castle = castle & cast_mask[from] & cast_mask[to];
 
     /* En passant belongs to the position only while the side to move has a
        pawn that could capture there (FIDE 9.2.2): a double push nobody can
@@ -235,7 +354,24 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
 
     if (TY(piece) == 6) p->ks[p->side] = to;
 
-    zob_apply(p, m, u, post);    /* sig: old -> new (board/castle/ep already set) */
+#ifdef ASM_ZOB_ORDINARY
+    if (!flags && castle == p->castle && u->ep == p->ep) {
+#ifdef ZOB_ORDINARY_DIFF
+        Sig before = p->sig, actual;
+#endif
+        zob_ordinary_asm(&p->sig, m, post, u->cap);
+#ifdef ZOB_ORDINARY_DIFF
+        actual = p->sig;
+        p->sig = before;
+        zob_apply(p, m, u, post);
+        if (p->sig != actual) {
+            fprintf(stderr, "ordinary Zobrist mismatch: %04x\n", (unsigned)m);
+            abort();
+        }
+#endif
+    } else
+#endif
+        zob_apply(p, m, u, post);    /* sig: old -> new after board and state updates */
 
     p->side ^= 1;
 
@@ -243,26 +379,30 @@ void do_make_mover(Pos *p, u16 m, i16 from, i16 piece, Undo *u) {
 }
 
 void undo_move(Pos *p, u16 m, Undo *u) {
+#ifdef UNDO_HAS_SQUARES
+    i16 from = u->from, to = u->to;
+#else
     i16 from = mfrom(m), to = mto(m);
-    i16 fl = mfl(m);
+#endif
+    u16 flags = m & 0xF000U;
     i16 piece = p->board[to];
 
     PCOUNT(c_undo);
 
     p->side ^= 1;
 
-    p->sig = u->sig;
+    copy_position_sig(&p->sig, &u->sig);
 
-    if (ispromo(m)) piece = (p->side == 0) ? WP : BP;
+    if (flags && flags <= MOVE_PROMOTION_Q) piece = p->side == 0 ? WP : BP;
     p->board[from] = piece;
     p->board[to] = u->cap;
 
-    if (fl == MF_CASTLE) {
+    if (flags == MOVE_CASTLE) {
         if (to == 0x06)      { p->board[0x07] = WR; p->board[0x05] = EMPTY; }
         else if (to == 0x02) { p->board[0x00] = WR; p->board[0x03] = EMPTY; }
         else if (to == 0x76) { p->board[0x77] = BR; p->board[0x75] = EMPTY; }
         else if (to == 0x72) { p->board[0x70] = BR; p->board[0x73] = EMPTY; }
-    } else if (fl == MF_EP) {
+    } else if (flags == MOVE_EP) {
         if (p->side == 0) p->board[to - 16] = BP;
         else              p->board[to + 16] = WP;
     }
@@ -659,55 +799,62 @@ i16 gen_caps(Pos *p, u16 *list) {
    entries of board[128] are always EMPTY, and the on-board squares are visited
    in ascending order, so the move order matches a full 0..127 sweep -> node
    counts unchanged. */
-i16 gen_quiets(Pos *p, u16 *list) {
-    i16 n = 0, from, to, to2, pc, pt, us = p->side;
-    i16 i, d, fwd, r;
-
-    PCOUNT(c_gen_quiets);
+#if !defined(ASM_GENQUIETS) || defined(GENQUIETS_DIFF)
+/* The C fallback can use the existing DOS encoding tables as well. */
+#ifdef ASM_GENCAPS
+#define QUIET_FROM(sq) (mf[(sq)])
+#define QUIET_TO(sq)   (mt[(sq)])
+#else
+#define QUIET_FROM(sq) ((u16)sq2c(sq))
+#define QUIET_TO(sq)   ((u16)(sq2c(sq) << 6))
+#endif
+static i16 gen_quiet_steps_c(Pos *p, u16 *list) {
+    u16 *out = list;
+    i16 from, to, to2, pc, pt, us = p->side;
+    i16 color = us ? 8 : 0, fwd = us ? -16 : 16;
+    i16 promotion_rank = us ? 1 : 6, double_rank = us ? 6 : 1;
+    i16 i, d, r;
 
     for (from = 0; from < 128; from = (from + 9) & ~8) {
+        u16 from_bits;
         pc = p->board[from];
         if (!pc) continue;
-        if (CO(pc) != (us ? 8 : 0)) continue;
+        if (CO(pc) != color) continue;
         pt = TY(pc);
+        from_bits = QUIET_FROM(from);
 
-        if (pt == WP || pt == BP) {
-            i16 isW = (pc == WP), prank, srank;
-            fwd = isW ? 16 : -16;
+        if (pt == WP) {
             r = from >> 4;
-            prank = isW ? 6 : 1;   /* row index of from-square for a promoting push */
-            srank = isW ? 1 : 6;   /* row index of from-square for a double push */
-
-            if (r != prank) {
+            if (r != promotion_rank) {
                 to = from + fwd;
                 if ((to & 0x88) == 0 && p->board[to] == EMPTY) {
-                    list[n++] = MK(to, from, 0, 0);
-                    if (r == srank) {
+                    *out++ = from_bits | QUIET_TO(to);
+                    if (r == double_rank) {
                         to2 = from + 2 * fwd;
                         if ((to2 & 0x88) == 0 && p->board[to2] == EMPTY)
-                            list[n++] = MK(to2, from, 0, 0);
+                            *out++ = from_bits | QUIET_TO(to2);
                     }
                 }
             }
-        } else if (pt == WN || pt == BN) {
+        } else if (pt == WN) {
             for (i = 0; i < 8; i++) {
                 to = from + kn[i];
                 if ((to & 0x88) != 0) continue;
                 if (!p->board[to])
-                    list[n++] = MK(to, from, 0, 0);
+                    *out++ = from_bits | QUIET_TO(to);
             }
-        } else if (pt == WK || pt == BK) {
+        } else if (pt == WK) {
             for (i = 0; i < 8; i++) {
                 to = from + ki[i];
                 if ((to & 0x88) != 0) continue;
                 if (!p->board[to])
-                    list[n++] = MK(to, from, 0, 0);
+                    *out++ = from_bits | QUIET_TO(to);
             }
         } else {
             const i16 *dirs;
             i16 ndir;
-            if (pt == WB || pt == BB)      { dirs = bb; ndir = 4; }
-            else if (pt == WR || pt == BR) { dirs = rb; ndir = 4; }
+            if (pt == WB)      { dirs = bb; ndir = 4; }
+            else if (pt == WR) { dirs = rb; ndir = 4; }
             else                           { dirs = qd; ndir = 8; }
             for (i = 0; i < ndir; i++) {
                 d = dirs[i];
@@ -715,7 +862,7 @@ i16 gen_quiets(Pos *p, u16 *list) {
                 while ((to & 0x88) == 0) {
                     i16 tgt = p->board[to];
                     if (!tgt) {
-                        list[n++] = MK(to, from, 0, 0);
+                        *out++ = from_bits | QUIET_TO(to);
                         to += d;
                     } else {
                         break;
@@ -725,27 +872,55 @@ i16 gen_quiets(Pos *p, u16 *list) {
         }
     }
 
+    return (i16)(out - list);
+}
+#undef QUIET_FROM
+#undef QUIET_TO
+#endif
+
+i16 gen_quiets(Pos *p, u16 *list) {
+    i16 us = p->side, n;
+    u16 *out;
+
+    PCOUNT(c_gen_quiets);
+#ifdef ASM_GENQUIETS
+    n = gen_quiet_steps_asm(p, list);
+#ifdef GENQUIETS_DIFF
+    {
+        u16 expected[256];
+        i16 count = gen_quiet_steps_c(p, expected);
+        if (n != count || memcmp(list, expected, count * sizeof(*list))) {
+            printf("gen_quiets mismatch: asm %d, C %d\n", n, count);
+            exit(1);
+        }
+    }
+#endif
+#else
+    n = gen_quiet_steps_c(p, list);
+#endif
+    out = list + n;
+
     /* castling (quiet, non-capture) */
     if (us == 0) {
         if ((p->castle & 1) && p->board[0x04] == WK && p->board[0x07] == WR &&
             p->board[0x05] == EMPTY && p->board[0x06] == EMPTY &&
             !is_attacked(p, 0x04, 1) && !is_attacked(p, 0x05, 1) && !is_attacked(p, 0x06, 1))
-            list[n++] = MK(0x06, 0x04, MF_CASTLE, 0);
+            *out++ = MK(0x06, 0x04, MF_CASTLE, 0);
         if ((p->castle & 2) && p->board[0x04] == WK && p->board[0x00] == WR &&
             p->board[0x01] == EMPTY && p->board[0x02] == EMPTY && p->board[0x03] == EMPTY &&
             !is_attacked(p, 0x04, 1) && !is_attacked(p, 0x03, 1) && !is_attacked(p, 0x02, 1))
-            list[n++] = MK(0x02, 0x04, MF_CASTLE, 0);
+            *out++ = MK(0x02, 0x04, MF_CASTLE, 0);
     } else {
         if ((p->castle & 4) && p->board[0x74] == BK && p->board[0x77] == BR &&
             p->board[0x75] == EMPTY && p->board[0x76] == EMPTY &&
             !is_attacked(p, 0x74, 0) && !is_attacked(p, 0x75, 0) && !is_attacked(p, 0x76, 0))
-            list[n++] = MK(0x76, 0x74, MF_CASTLE, 0);
+            *out++ = MK(0x76, 0x74, MF_CASTLE, 0);
         if ((p->castle & 8) && p->board[0x74] == BK && p->board[0x70] == BR &&
             p->board[0x71] == EMPTY && p->board[0x72] == EMPTY && p->board[0x73] == EMPTY &&
             !is_attacked(p, 0x74, 0) && !is_attacked(p, 0x73, 0) && !is_attacked(p, 0x72, 0))
-            list[n++] = MK(0x72, 0x74, MF_CASTLE, 0);
+            *out++ = MK(0x72, 0x74, MF_CASTLE, 0);
     }
-    return n;
+    return (i16)(out - list);
 }
 
 /* full pseudo-legal list = captures + quiets (perft/protocol still use this) */
@@ -769,19 +944,20 @@ i16 gen_moves(Pos *p, u16 *list) {
 
 #define PROMO_BONUS 16000   /* promotions sort ahead of every capture; int16-safe */
 
-/* MVV-LVA: victim material * 16 - attacker type. Promotions get a bonus.
-   The score depends ONLY on the (victim type, attacker type) pair, so a
-   tiny 8x8 table (128 B) precomputes it once instead of a per-move score
-   buffer or the mval*16 arithmetic on every selection pass. */
-static i16 mvv_tab[8][8];
+/* Index the victim value and promotion bonus by move flag and victim piece code.
+   The en passant row prices every destination as a pawn capture. */
+static i16 mvv_value[16 * 16];
 u8 king_line[256];
 i8 king_ray_stride[256];
 
 static void mvv_build(void) {
-    i16 v, a;
-    for (v = 0; v < 8; v++)
-        for (a = 0; a < 8; a++)
-            mvv_tab[v][a] = mval[v] * 16 - a;
+    i16 flag, victim;
+    for (flag = 0; flag < 16; flag++) {
+        i16 bonus = ispromo((u16)flag << 12) ? PROMO_BONUS : 0;
+        for (victim = 0; victim < 16; victim++)
+            mvv_value[flag * 16 + victim] =
+                mval[flag == MF_EP ? 1 : TY(victim)] * 16 + bonus;
+    }
 }
 
 static void king_line_build(void) {
@@ -817,16 +993,62 @@ static void king_line_build(void) {
     }
 }
 
-/* MVV-LVA capture score, inlined at its call sites. next_move makes 93,314
-   comparisons per bench-4 run; as a function that was a real far call each
-   time (512 cycles/step on the 80186 vs 274 for the inlined quiet step, see
-   artifacts/orderbench-2026-11-07). Score and order are unchanged: same
-   table, same victim/promotion rules. mv is a register-resident move word at
-   both call sites, so the repeated subexpressions cost nothing. */
-#define MVV_LVA(p, mv) \
-    (mvv_tab[(mfl(mv) == MF_EP) ? 1 : \
-             ((p)->board[mto(mv)] ? TY((p)->board[mto(mv)]) : 0)] \
-            [TY((p)->board[mfrom(mv)])] + (ispromo(mv) ? PROMO_BONUS : 0))
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_MVV_BOARD_OFFSETS)
+/* Use word offsets so Watcom can address the existing word-sized board. */
+#define MVV_RANK(base) \
+    (base), (base)+2, (base)+4, (base)+6, (base)+8, (base)+10, (base)+12, (base)+14
+static const u16 __near mvv_board_offset[64] = {
+    MVV_RANK(0), MVV_RANK(32), MVV_RANK(64), MVV_RANK(96),
+    MVV_RANK(128), MVV_RANK(160), MVV_RANK(192), MVV_RANK(224)
+};
+#undef MVV_RANK
+#define MVV_PIECE(p, compact) \
+    (*(const i16 *)((const u8 *)(p)->board + mvv_board_offset[(u16)(compact) & 0x3FU]))
+#else
+#define MVV_PIECE(p, compact) ((p)->board[c2sq((u16)(compact) & 0x3FU)])
+#endif
+
+/* The high byte's upper nibble selects a row of victim piece codes.
+   The attacker type breaks ties in favor of the least valuable attacker. */
+#define MVV_LVA_C(p, mv) \
+    (mvv_value[(((u16)(mv) >> 8) & 0xF0U) | MVV_PIECE(p, (u16)(mv) >> 6)] \
+     - TY(MVV_PIECE(p, mv)))
+
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_MVV_BOARD_OFFSETS) && \
+    !defined(NO_ASM_CAPTURE_SCORE)
+/* Keep the board segment loaded for both piece reads. Shifting the move
+   left twice puts the compact destination in the low six bits of AH.
+   The low byte holds each piece code. The attacker mask clears CH. */
+static i16 capture_score_asm(const i16 *board, u16 move);
+#pragma aux capture_score_asm = \
+    "mov es,dx" \
+    "mov si,ax" \
+    "and si,003fh" \
+    "shl si,1" \
+    "mov si,ss:mvv_board_offset[si]" \
+    "mov cl,es:[bx+si]" \
+    "and cx,7" \
+    "mov dl,ah" \
+    "and dx,00f0h" \
+    "shl ax,1" \
+    "shl ax,1" \
+    "mov al,ah" \
+    "and ax,003fh" \
+    "mov si,ax" \
+    "shl si,1" \
+    "mov si,ss:mvv_board_offset[si]" \
+    "or dl,es:[bx+si]" \
+    "mov si,dx" \
+    "shl si,1" \
+    "mov ax,ss:mvv_value[si]" \
+    "sub ax,cx" \
+    parm [bx dx] [ax] value [ax] modify exact [ax cx dx si es]
+#define MVV_LVA(p, mv) capture_score_asm((p)->board, (mv))
+#else
+#define MVV_LVA(p, mv) MVV_LVA_C((p), (mv))
+#endif
 
 /* killer sanity: the move must be a genuine quiet pseudo-legal move of the
    side to move. A bare "from occupied, to empty" check is not enough: a
@@ -878,44 +1100,122 @@ void mgen_init(MGen *g, i16 ply, u16 k0, u16 k1, u16 ttm, u16 cm, u16 fm) {
     g->k1 = k1;
     g->cm = cm;
     g->fm = fm;
-    g->caps_only = 0;
+    g->previous_to = -1;
     g->defer_losing = 0;
 }
 
-/* Quiescence starts with captures. Checked nodes also generate quiet evasions. */
-void mgen_init_q(MGen *g, i16 ply, i16 in_check) {
+/* Checked quiescence uses both capture and quiet evasion stages. */
+void mgen_init_evasions(MGen *g, i16 ply) {
     g->list = movebuf[ply];
     g->idx = 0;
     g->stage = MG_CAPS;
     g->ttm = 0;
-    g->caps_only = !in_check;
     g->defer_losing = 0;
-    /* Only evasions reach the killer and quiet stages. */
-    if (in_check) {
-        g->k0 = g->k1 = 0;
-        g->cm = g->fm = 0;
-    }
+    g->k0 = g->k1 = 0;
+    g->cm = g->fm = 0;
+    g->previous_to = -1;
 }
 
 /* Sort a quiet list by frozen history score, descending, moving the score row
    with the moves. Insertion sort is stable and, because most quiet scores tie
    at the same value, usually stops after one comparison per move; that is much
    cheaper than a full selection scan. */
-static void sort_quiets(u16 *list, i16 *score, i16 n) {
-    i16 i, j, s;
-    u16 m;
+#if defined(__WATCOMC__) && defined(__I86__) && defined(__LARGE__) && \
+    !defined(PROFILE) && !defined(NO_ASM_QUIET_SORT)
+/* BX and BP are the move and score bases. SI is the byte offset of
+   the insertion hole, shared by ES's move list and SS's near scores. */
+static void sort_quiets_asm(u16 *list, i16 __near *score, i16 n);
+#pragma aux sort_quiets_asm = \
+    "push bp" \
+    "mov bp,ax" \
+    "mov word ptr [bp-2],7fffh" \
+    "dec cx" \
+    "jle quiet_sort_done" \
+    "mov es,dx" \
+    "mov di,2" \
+    "quiet_sort_next:" \
+    "mov si,di" \
+    "mov ax,[bp+si]" \
+    "mov dx,[bp+si-2]" \
+    "cmp dx,ax" \
+    "jge quiet_sort_ordered" \
+    "push word ptr es:[bx+si]" \
+    "quiet_sort_shift:" \
+    "mov [bp+si],dx" \
+    "mov dx,es:[bx+si-2]" \
+    "mov es:[bx+si],dx" \
+    "sub si,2" \
+    "mov dx,[bp+si-2]" \
+    "cmp dx,ax" \
+    "jl quiet_sort_shift" \
+    "pop dx" \
+    "mov es:[bx+si],dx" \
+    "mov [bp+si],ax" \
+    "quiet_sort_ordered:" \
+    "add di,2" \
+    "loop quiet_sort_next" \
+    "quiet_sort_done:" \
+    "pop bp" \
+    parm [bx dx] [ax] [cx] modify exact [ax cx dx si di es]
+
+#define sort_quiets(list, n) sort_quiets_asm((list), qscore + 1, (n))
+#else
+static void sort_quiets(u16 *list, i16 n) {
+#if defined(__WATCOMC__) && defined(__I86__)
+    typedef i16 __near *ScorePtr;
+#else
+    typedef i16 *ScorePtr;
+#endif
+    u16 *move_cursor = list;
+    ScorePtr score_cursor = qscore + 1;
+    i16 i;
+    qscore[0] = 32767;  /* Maximum i16 score stops the scan at the front. */
     for (i = 1; i < n; i++) {
-        m = list[i]; s = score[i];
-        j = i;
-        while (j > 0) {
-            PCOUNT(c_nm_qsort);
-            if (score[j - 1] >= s) break;
-            score[j] = score[j - 1];
-            list[j] = list[j - 1];
-            j--;
+        u16 *move_slot = ++move_cursor;
+        ScorePtr score_slot = ++score_cursor;
+        u16 move = *move_slot;
+        i16 score = *score_slot;
+        for (;;) {
+            i16 previous = score_slot[-1];
+            /* Charge only comparisons between actual moves. */
+            if (score_slot != qscore + 1) PCOUNT(c_nm_qsort);
+            if (previous >= score) break;
+            *score_slot = previous;
+            *move_slot = move_slot[-1];
+            score_slot--;
+            move_slot--;
         }
-        list[j] = m; score[j] = s;
+        *move_slot = move;
+        *score_slot = score;
     }
+}
+#endif
+
+/* Pick from the captures already generated for unchecked quiescence. */
+u16 next_qcapture(Pos *p, MGen *g) {
+    u16 *list = g->list, move;
+    i16 idx = g->idx, n = g->n, i, best, best_score;
+    PCOUNT(c_nextmove);
+    if (idx >= n) return 0;
+    g->idx = idx + 1;
+    if (idx + 1 == n) return list[idx];
+
+    best = idx;
+    PCOUNT(c_nm_capscan);
+    best_score = MVV_LVA(p, list[idx]);
+    for (i = idx + 1; i < n; ++i) {
+        i16 score;
+        PCOUNT(c_nm_capscan);
+        score = MVV_LVA(p, list[i]);
+        if (score > best_score) {
+            best = i;
+            best_score = score;
+        }
+    }
+    move = list[best];
+    list[best] = list[idx];
+    list[idx] = move;
+    return move;
 }
 
 u16 next_move(Pos *p, MGen *g) {
@@ -974,7 +1274,6 @@ u16 next_move(Pos *p, MGen *g) {
             g->idx++;
             return m;
         }
-        if (g->caps_only) { g->stage = MG_DONE; return 0; }   /* quiescence */
         g->stage = MG_KILLERS; g->idx = 0;
         /* fall through */
 
@@ -1002,30 +1301,48 @@ u16 next_move(Pos *p, MGen *g) {
     case MG_QUIETS:
 quiets:
         if (g->idx == 0) {
-            g->n = gen_quiets(p, g->list);
+            u16 *list = g->list;
+            u16 cm = g->cm, fm = g->fm;
+            i16 n;
+            i16 seventh_rank = p->side ? 0x08 : 0x30;
+            const i8 *reply = g->previous_to >= 0 ? reply_history[p->side][g->previous_to] : 0;
+            g->n = n = gen_quiets(p, list);
             /* Score every candidate once, then sort the list. Descendants
                still update qhist on a cutoff, but this list keeps the scores
                it started with; the old code re-read the 768-byte matrix on
                every scan, which was 13.8 history lookups per node. */
 #if defined(__WATCOMC__) && defined(__I86__)
-            history = (i16 (__near *)[6][64]) &qhist[p->side];
+            history = (i16 (__near *)[6][64])(p->side ? &qhist[1] : &qhist[0]);
 #else
             history = &qhist[p->side];
 #endif
-            for (i = 0; i < g->n; i++) {
-                u16 q = g->list[i];
+            for (i = 0; i < n; i++) {
+                u16 q = list[i];
+                i16 to = (q >> 6) & 0x3F;
+                i16 pt = TY(p->board[mfrom(q)]);
                 i16 s;
                 PCOUNT(c_nm_qscan);
-                s = (*history)[TY(p->board[mfrom(q)]) - 1][(q >> 6) & 0x3F];
+                s = (*history)[pt - 1][to];
                 /* the replies that refuted the opponent's last move and our own
                    move before it go first among the quiets; they are only
                    guesses, so they outrank the history row rather than
                    blocking the stage */
-                if (q == g->cm) s = CM_BONUS;
-                else if (q == g->fm) s = FM_BONUS;
-                qscore[i] = s;
+                if (q == cm) s = CM_BONUS;
+                else if (q == fm) s = FM_BONUS;
+                else {
+                    if (reply) s += reply[to] * REPLY_HIST_SCALE;
+                    /* A quiet advance to the seventh creates a promotion threat. */
+                    if (pt == 1 && (to & 0x38) == seventh_rank && s < 96) s = 96;
+                }
+                qscore[i + 1] = s;
             }
-            sort_quiets(g->list, qscore, g->n);
+            /* gen_quiets appends any legal castles after the other quiets.
+               Put them near the front without testing every quiet for a flag. */
+            while (i > 0 && mfl(list[i - 1]) == MF_CASTLE) {
+                qscore[i] = FM_BONUS - 1;
+                i--;
+            }
+            sort_quiets(list, n);
         }
         while (g->idx < g->n) {
             u16 q = g->list[g->idx++];
@@ -1104,7 +1421,7 @@ int order_bench(void) {
         else quiets[nq++] = m;
     }
 #if defined(__WATCOMC__) && defined(__I86__)
-    history = (i16 (__near *)[6][64]) &qhist[pos.side];
+    history = (i16 (__near *)[6][64])(pos.side ? &qhist[1] : &qhist[0]);
 #else
     history = &qhist[pos.side];
 #endif
